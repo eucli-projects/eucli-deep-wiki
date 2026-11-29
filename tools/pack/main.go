@@ -13,7 +13,7 @@ import (
 // 任何多余字符都会让它读不到成品路径。
 func main() {
 	repoRoot := flag.String("repo", "", "应用根目录；留空时按当前目录上两级推断")
-	outputDir := flag.String("out", "", "压缩包落点；留空时落在协议目录的 dist/ 下")
+	outputDir := flag.String("out", "", "压缩包落点；留空时落在 tools/pack/dist/ 下")
 	flag.Parse()
 
 	artifact, err := pack.Package(pack.Options{

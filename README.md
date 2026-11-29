@@ -43,7 +43,9 @@
 ├── cli/                                # 命令行模块（module eucli-dw）
 │   ├── cmd/eucli-dw/                   # 命令行入口
 │   └── internal/                       # 命令分发、连接调用、连接配置、参数上限
-├── .fast-window-dev-protocol/          # 应用自述（清单与图标）：平台据此认出它、拉起它
+├── fw-app.json                         # 应用自述清单：平台据此认出它、拉起它
+├── eucli-run.json                      # 发布动作清单：打包、测试等动作的入口
+├── assets/icon.svg                     # 应用图标：清单 package.icon 指向这里
 ├── Dockerfile                          # 构建服务端镜像
 ├── docker-compose.yml                  # 服务端容器编排
 ├── configs/config.json.example         # 服务端配置样例
@@ -84,7 +86,7 @@ C:\tools\eucli-dw\eucli-dw.exe          # 放进 PATH 即可
 | --- | --- | --- |
 | `server/`、`cli/`、`go.work` | 源码 | 是 |
 | `Dockerfile`、`docker-compose.yml` | 构建与运行描述 | 是 |
-| `.fast-window-dev-protocol/`（清单与图标） | 应用自述：平台据此认出它、拉起它 | 是 |
+| `fw-app.json`、`eucli-run.json`、`assets/icon.svg`（清单、动作与图标） | 应用自述：平台据此认出它、拉起它 | 是 |
 | `configs/config.json.example`、`.env.example`、`scripts/windows/deploy.env.example` | 样例 | 是 |
 | `configs/config.json`、`.env`、`docker-compose.override.yml`、`scripts/windows/deploy.env` | 本机取值 | 否 |
 | 部署目录、两个可执行文件、`data/` | 运行数据与产物 | 否 |
@@ -288,7 +290,7 @@ service.bat status                      # 查看注册与运行状态
 
 #### 怎么起、怎么判断起来了、怎么停
 
-这三件事写在应用自述清单 `.fast-window-dev-protocol/fw-app.json` 里，不靠猜：
+这三件事写在应用自述清单 `fw-app.json` 里，不靠猜：
 
 | 事 | 清单里的约定 | 实际含义 |
 | --- | --- | --- |
@@ -296,7 +298,7 @@ service.bat status                      # 查看注册与运行状态
 | 判断就绪 | `service.ready.type` 为 `log`、`match` 为 `is ready`、`timeoutSeconds` 为 `30` | 从日志里等匹配行，30 秒等不到按启动失败处理 |
 | 停 | `service.stop.type` 为 `terminate` | 结束进程即可，没有单独的停止接口 |
 
-同一份清单还给出应用身份：`type` 为 `service-app`，`id` 与 `name` 都是 `eucli-deep-wiki`，可执行文件 `eucli-deep-wiki-server.exe`，图标 `.fast-window-dev-protocol/assets/icon.svg`。`commands` 是空数组——平台不通过清单提供额外动作，它的全部动作仍然走接口，命令行与 `curl` 的用法一个字没变。
+同一份清单还给出应用身份：`type` 为 `service-app`，`id` 与 `name` 都是 `eucli-deep-wiki`，可执行文件 `eucli-deep-wiki-server.exe`，图标 `assets/icon.svg`。`commands` 是空数组——平台不通过清单提供额外动作，它的全部动作仍然走接口，命令行与 `curl` 的用法一个字没变。
 
 就绪那一行的原文是：
 
@@ -358,7 +360,7 @@ eucli-deep-wiki-server is ready — listening on http://<地址>
 
 这份文件在构建时被嵌进可执行文件，所以产物自己带着版本号，运行时不需要在旁边另放它。程序的版本输出、平台认定的版本都以它为准，发布新版本只改这一处。
 
-清单 `.fast-window-dev-protocol/fw-app.json` 的 `versionSource` 指向同一份文件。要确认手上这一份是哪个版本，看那个文件即可。
+清单 `fw-app.json` 的 `versionSource` 指向同一份文件。要确认手上这一份是哪个版本，看那个文件即可。
 
 #### 两种跑法的差别与共同点
 
