@@ -183,7 +183,7 @@ func run(settings options) int {
 
 // readyNotice 拼出平台判定「服务可用」的那一行。
 //
-// 自我介绍卡（.fast-window-dev-protocol/fw-app.json）里的匹配词固定为 is ready，
+// 自我介绍卡（fw-app.json）里的匹配词固定为 is ready，
 // 因此这行文字是对外契约的一部分：改它等于改平台的就绪判定。
 func readyNotice(address string) string {
 	return fmt.Sprintf("%s is ready — listening on http://%s", ProgramName, address)

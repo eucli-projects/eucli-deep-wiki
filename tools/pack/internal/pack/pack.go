@@ -26,7 +26,6 @@ const (
 
 	serverDir      = "server"
 	serverCommand  = "./cmd/eucli-deep-wiki-server"
-	protocolDir    = ".fast-window-dev-protocol"
 	bundleConfig   = "config.json"
 	versionFile    = "server/internal/release/release.json"
 	artifactSubdir = "dist"
@@ -42,9 +41,9 @@ type Artifact struct {
 
 // Options 是一次打包的输入。
 type Options struct {
-	// RepoRoot 是应用根目录，里面有 server/ 与 .fast-window-dev-protocol/。
+	// RepoRoot 是应用根目录，里面有 server/ 与 tools/pack/。
 	RepoRoot string
-	// OutputDir 是压缩包落点；为空时落在协议目录的 dist/ 下。
+	// OutputDir 是压缩包落点；为空时落在 tools/pack/dist/ 下。
 	OutputDir string
 	// LogWriter 接收编译过程输出；为空时丢弃。它绝不会写到标准输出，
 	// 因为标准输出要独占给最终的结果。
@@ -63,7 +62,7 @@ func Package(options Options) (Artifact, error) {
 		return Artifact{}, err
 	}
 
-	configPath := filepath.Join(repo, protocolDir, bundleConfig)
+	configPath := filepath.Join(repo, "tools", "pack", bundleConfig)
 	if _, err := os.Stat(configPath); err != nil {
 		return Artifact{}, fmt.Errorf("随包配置不可用 %s: %w", configPath, err)
 	}
@@ -81,7 +80,7 @@ func Package(options Options) (Artifact, error) {
 
 	outDir := options.OutputDir
 	if outDir == "" {
-		outDir = filepath.Join(repo, protocolDir, artifactSubdir)
+		outDir = filepath.Join(repo, "tools", "pack", artifactSubdir)
 	}
 	outDir, err = filepath.Abs(outDir)
 	if err != nil {
@@ -220,7 +219,8 @@ func archLabel() string {
 	}
 }
 
-func fileDigest(path string) (string, error) {	file, err := os.Open(path)
+func fileDigest(path string) (string, error) {
+	file, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("读取成品失败: %w", err)
 	}

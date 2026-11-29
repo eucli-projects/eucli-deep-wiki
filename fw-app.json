@@ -6,7 +6,7 @@
   "versionSource": "server/internal/release/release.json",
   "package": {
     "windowsExecutable": "eucli-deep-wiki-server.exe",
-    "icon": ".fast-window-dev-protocol/assets/icon.svg"
+    "icon": "assets/icon.svg"
   },
   "service": {
     "start": {
