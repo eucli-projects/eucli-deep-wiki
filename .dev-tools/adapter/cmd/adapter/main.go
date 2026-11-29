@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,6 +66,12 @@ func main() {
 	case "test":
 		must(cmdTest())
 		ok(nil)
+	case "package":
+		// package 直接面向 eucli-run 的发布胶水，契约是单行成品 JSON，不套 status 外壳。
+		if err := cmdPackage(); err != nil {
+			failPackage(err)
+		}
+		os.Exit(0)
 	default:
 		fail("未知适配器子命令: " + os.Args[1])
 	}
@@ -91,6 +98,12 @@ func must(err error) {
 	if err != nil {
 		fail(err.Error())
 	}
+}
+
+// failPackage 是 package 子命令的失败出口：可读错误只走 stderr。
+func failPackage(err error) {
+	fmt.Fprintf(os.Stderr, "[adapter] package 失败: %v\n", err)
+	os.Exit(1)
 }
 
 func requireEnv(name string) (string, error) {
@@ -460,4 +473,150 @@ func cmdTest() error {
 		return err
 	}
 	return nil
+}
+
+// packArtifact 是 tools/pack 输出的成品描述，字段名与打包工具保持一致。
+type packArtifact struct {
+	ZipPath string `json:"zipPath"`
+	ZipName string `json:"zipName"`
+	SHA256  string `json:"sha256"`
+	Version string `json:"version"`
+}
+
+// packageReport 是 `package` 子命令面向 eucli-run 的单行发布契约。
+type packageReport struct {
+	AppID     string `json:"appId"`
+	Version   string `json:"version"`
+	ZipName   string `json:"zipName"`
+	ZipPath   string `json:"zipPath"`
+	SHA256    string `json:"sha256"`
+	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// cmdPackage 在当前分支的隔离运行区内调用本仓 tools/pack 打出正式发布包。
+//
+// 它把打包落点与全部临时目录都钉在 EUCLI_CF_BUILD_DIR 内：
+// release-out 留下唯一成品等待 package-cleanup 随分支退役销毁，
+// release-tmp 在打包结束（无论成败）后立即清除，全程零写 C 盘临时区。
+func cmdPackage() error {
+	worktree, err := requireEnv("EUCLI_CF_WORKTREE")
+	if err != nil {
+		return err
+	}
+	buildDir, err := requireEnv("EUCLI_CF_BUILD_DIR")
+	if err != nil {
+		return err
+	}
+	depsStore, err := requireEnv("EUCLI_CF_DEPS_STORE")
+	if err != nil {
+		return err
+	}
+
+	releaseOut := filepath.Join(buildDir, "release-out")
+	releaseTmp := filepath.Join(buildDir, "release-tmp")
+	for _, dir := range []string{releaseOut, releaseTmp} {
+		if err := os.RemoveAll(dir); err != nil {
+			return fmt.Errorf("清理隔离目录 %s 失败: %w", dir, err)
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("创建隔离目录 %s 失败: %w", dir, err)
+		}
+	}
+	defer os.RemoveAll(releaseTmp)
+
+	artifact, err := runPack(worktree, releaseOut, releaseTmp, goEnv(depsStore, true))
+	if err != nil {
+		return err
+	}
+
+	zipPath, err := requireArtifactIn(releaseOut, artifact.ZipPath)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(zipPath)
+	if err != nil {
+		return fmt.Errorf("读取成品信息失败 %s: %w", zipPath, err)
+	}
+
+	encoded, err := json.Marshal(packageReport{
+		AppID:     "eucli-deep-wiki",
+		Version:   artifact.Version,
+		ZipName:   artifact.ZipName,
+		ZipPath:   zipPath,
+		SHA256:    artifact.SHA256,
+		SizeBytes: info.Size(),
+	})
+	if err != nil {
+		return fmt.Errorf("序列化打包结果失败: %w", err)
+	}
+	fmt.Fprintln(os.Stdout, string(encoded))
+	return nil
+}
+
+// runPack 在隔离临时目录下执行本仓 tools/pack，并解析它写往 stdout 的单行 JSON。
+func runPack(worktree, releaseOut, releaseTmp string, baseEnv []string) (packArtifact, error) {
+	env := overrideEnv(baseEnv,
+		"CGO_ENABLED=0",
+		"TEMP="+releaseTmp,
+		"TMP="+releaseTmp,
+		"TMPDIR="+releaseTmp,
+		"GOTMPDIR="+releaseTmp,
+	)
+	packDir := filepath.Join(worktree, "tools", "pack")
+	fmt.Fprintf(os.Stderr, "[adapter] (%s) go run . -repo %s -out %s\n", packDir, worktree, releaseOut)
+
+	var stdout bytes.Buffer
+	cmd := exec.Command("go", "run", ".", "-repo", worktree, "-out", releaseOut)
+	cmd.Dir = packDir
+	cmd.Env = env
+	cmd.Stdout = &stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return packArtifact{}, fmt.Errorf("执行正式打包失败: %w", err)
+	}
+
+	var artifact packArtifact
+	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &artifact); err != nil {
+		return packArtifact{}, fmt.Errorf("解析打包输出失败: %w", err)
+	}
+	return artifact, nil
+}
+
+// overrideEnv 以大小写不敏感去重方式覆盖环境变量，避免 TEMP/TMP 等键重复注入。
+func overrideEnv(base []string, overrides ...string) []string {
+	replaced := make(map[string]bool, len(overrides))
+	for _, item := range overrides {
+		replaced[strings.ToUpper(envKey(item))] = true
+	}
+	env := make([]string, 0, len(base)+len(overrides))
+	for _, item := range base {
+		if !replaced[strings.ToUpper(envKey(item))] {
+			env = append(env, item)
+		}
+	}
+	return append(env, overrides...)
+}
+
+func envKey(item string) string {
+	key, _, _ := strings.Cut(item, "=")
+	return key
+}
+
+// requireArtifactIn 拒绝落在隔离产出区之外的成品路径。
+func requireArtifactIn(releaseOut, zipPath string) (string, error) {
+	if strings.TrimSpace(zipPath) == "" {
+		return "", errors.New("打包输出缺少 zipPath")
+	}
+	absolute, err := filepath.Abs(zipPath)
+	if err != nil {
+		return "", fmt.Errorf("解析成品路径失败: %w", err)
+	}
+	relative, err := filepath.Rel(releaseOut, absolute)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("成品路径不在隔离产出区内: %s", zipPath)
+	}
+	if _, err := os.Stat(absolute); err != nil {
+		return "", fmt.Errorf("成品不存在 %s: %w", absolute, err)
+	}
+	return absolute, nil
 }

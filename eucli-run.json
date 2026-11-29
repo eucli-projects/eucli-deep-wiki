@@ -1,0 +1,19 @@
+{
+  "$comment": "eucli-deep-wiki 动作清单（eucli-run.json）；构建与测试通过 eucli-cf 临时分支隔离执行，对主源码树与 C 盘零写入。",
+  "actions": {
+    "package": {
+      "command": "node .dev-tools/adapter/run-ephemeral.mjs package",
+      "artifact": {
+        "path": "zipPath",
+        "name": "zipName",
+        "sha256": "sha256",
+        "branch": "branch"
+      }
+    },
+    "package-cleanup": "node .dev-tools/adapter/run-ephemeral.mjs package-cleanup",
+    "version-check": "go -C tools/version run .",
+    "server-test": "node .dev-tools/adapter/run-ephemeral.mjs server-test",
+    "cli-test": "node .dev-tools/adapter/run-ephemeral.mjs cli-test",
+    "guard-test": "node .dev-tools/adapter/run-ephemeral.mjs guard-test"
+  }
+}
