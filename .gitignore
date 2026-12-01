@@ -1,6 +1,7 @@
 # 本机服务配置：只有样例参与版本管理
 configs/*
 !configs/config.json.example
+launch/launch.local.json
 
 # 本机部署取值与覆盖文件
 .env

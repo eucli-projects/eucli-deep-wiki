@@ -35,6 +35,10 @@ type Options struct {
 	// HTTPAddress 是命令行给出的监听地址。
 	// 非空时它对每一次重载同样生效，配置文件里的值不再作数。
 	HTTPAddress string
+	// ResolveDataRoot 可选的数据根目录解析器（启动配置覆盖或按程序本体锚定）。
+	ResolveDataRoot func(rawDataRoot string) string
+	// PortOverride 可选的启动配置端口；非 nil 时同步到服务画像。
+	PortOverride *int
 }
 
 // State 持有运行期可替换的配置、仓库清单与只读视图。
@@ -42,8 +46,9 @@ type Options struct {
 // 读路径是原子指针加载，不加锁；重载由 reloadMu 串行化，
 // 并发触发的重载不会重复解析同一份文件。
 type State struct {
-	configPath  string
-	httpAddress string
+	configPath      string
+	httpAddress     string
+	resolveDataRoot func(rawDataRoot string) string
 
 	// profile 是启动时定下的门牌号与口令。它是这两个事实的权威：
 	// 每次都随配置一起落到生效视图里，因此重载换不回配置文件里的旧值。
@@ -71,13 +76,16 @@ func Open(options Options) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
+	if options.ResolveDataRoot != nil {
+		cfg.DataRoot = options.ResolveDataRoot(cfg.DataRoot)
+	}
 
 	// 画像：读现成的，或按配置文件里的初值生成一份落盘。
-	// 它是端口与口令的权威，启动时定下就不再变——要换门牌号或口令得改画像并重启。
-	profile, err := serviceprofile.Ensure(cfg.DataRoot, serviceprofile.Seed{
+	// 仅在启动配置显式指定端口时同步更新画像里的端口；否则绝不改动既有画像。
+	profile, err := serviceprofile.EnsureWithPortOverride(cfg.DataRoot, serviceprofile.Seed{
 		Port: cfg.ListenPort(),
 		Key:  cfg.FirstAPIKey(),
-	})
+	}, options.PortOverride)
 	if err != nil {
 		return nil, err
 	}
@@ -87,13 +95,14 @@ func Open(options Options) (*State, error) {
 	log.Printf("service profile %s: port %d", serviceprofile.Path(cfg.DataRoot), profile.Port)
 
 	state := &State{
-		configPath:    options.ConfigPath,
-		httpAddress:   options.HTTPAddress,
-		profile:       profile,
-		startup:       cfg,
-		repositoryDir: cfg.RepositoryDir(),
-		indexPath:     cfg.RepositoryIndexPath(),
-		changed:       make(chan struct{}),
+		configPath:      options.ConfigPath,
+		httpAddress:     options.HTTPAddress,
+		resolveDataRoot: options.ResolveDataRoot,
+		profile:         profile,
+		startup:         cfg,
+		repositoryDir:   cfg.RepositoryDir(),
+		indexPath:       cfg.RepositoryIndexPath(),
+		changed:         make(chan struct{}),
 	}
 
 	index, err := repoindex.Load(state.indexPath)
@@ -284,6 +293,9 @@ func (s *State) loadConfig() (*config.Config, error) {
 	cfg, err := config.Load(s.configPath)
 	if err != nil {
 		return nil, err
+	}
+	if s.resolveDataRoot != nil {
+		cfg.DataRoot = s.resolveDataRoot(cfg.DataRoot)
 	}
 	if err := adopt(cfg, s.profile, s.httpAddress); err != nil {
 		return nil, err

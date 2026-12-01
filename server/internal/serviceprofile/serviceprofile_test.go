@@ -286,3 +286,37 @@ func TestLoadAcceptsUTF8BOM(t *testing.T) {
 		t.Fatalf("Profile = %#v", profile)
 	}
 }
+
+func TestEnsureWithPortOverrideUpdatesPortAndPreservesKey(t *testing.T) {
+	t.Parallel()
+
+	dataDir := t.TempDir()
+	const existing = "{\n  \"port\": 12001,\n  \"key\": \"platform-issued-key-0001\"\n}\n"
+	path := writeProfile(t, dataDir, existing)
+
+	// 无端口覆盖时，既有画像一个字都不能动。
+	profile, err := EnsureWithPortOverride(dataDir, Seed{Port: 9997, Key: testSeedKey}, nil)
+	if err != nil {
+		t.Fatalf("EnsureWithPortOverride(nil) error = %v", err)
+	}
+	if profile.Port != 12001 || readProfileText(t, path) != existing {
+		t.Fatalf("无端口覆盖时改动了既有画像: %#v", profile)
+	}
+
+	// 有端口覆盖时，只更新端口、保留既有口令。
+	override := 20997
+	profile, err = EnsureWithPortOverride(dataDir, Seed{Port: 9997, Key: testSeedKey}, &override)
+	if err != nil {
+		t.Fatalf("EnsureWithPortOverride(20997) error = %v", err)
+	}
+	if profile.Port != 20997 || profile.Key != "platform-issued-key-0001" {
+		t.Fatalf("Profile = %#v", profile)
+	}
+	reloaded, err := Load(dataDir)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if reloaded.Port != 20997 || reloaded.Key != "platform-issued-key-0001" {
+		t.Fatalf("reloaded = %#v", reloaded)
+	}
+}

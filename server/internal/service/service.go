@@ -16,12 +16,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"eucli-deep-wiki-server/internal/cache"
 	"eucli-deep-wiki-server/internal/gitops"
 	"eucli-deep-wiki-server/internal/httpapi"
+	"eucli-deep-wiki-server/internal/launchconfig"
 	"eucli-deep-wiki-server/internal/live"
 	"eucli-deep-wiki-server/internal/ops"
 	"eucli-deep-wiki-server/internal/release"
@@ -39,10 +41,11 @@ const (
 
 // options 是启动参数。
 type options struct {
-	configPath  string
-	httpAddress string
-	once        bool
-	version     bool
+	configPath     string
+	configExplicit bool
+	httpAddress    string
+	once           bool
+	version        bool
 }
 
 // Main 解析参数并运行服务，返回进程退出码。
@@ -95,21 +98,52 @@ func parse(args []string, stderr io.Writer) (options, int, bool) {
 		return options{}, 2, true
 	}
 
+	configExplicit := false
+	flags.Visit(func(f *flag.Flag) {
+		if f.Name == "config" {
+			configExplicit = true
+		}
+	})
+
 	return options{
-		configPath:  *configPath,
-		httpAddress: *httpAddress,
-		once:        *once,
-		version:     *version,
+		configPath:     *configPath,
+		configExplicit: configExplicit,
+		httpAddress:    *httpAddress,
+		once:           *once,
+		version:        *version,
 	}, 0, false
 }
 
 // run 启动服务：先建立运行期状态，再按是否需要接口分两条路走。
 func run(settings options) int {
+	var exeDir string
+	if exePath, err := os.Executable(); err == nil {
+		exeDir = filepath.Dir(filepath.Clean(exePath))
+	}
+	launchCfg, err := launchconfig.LoadFromDir(exeDir)
+	if err != nil {
+		log.Printf("load launch config: %v", err)
+		return 1
+	}
+	if launchCfg.Instance != "" {
+		log.Printf("launch instance: %s", launchCfg.Instance)
+	}
+
+	resolvedConfigPath := launchconfig.ResolveConfigPath(settings.configPath, settings.configExplicit, exeDir)
+	resolveDataRoot := func(rawDataRoot string) string {
+		if launchCfg.DataDir != "" {
+			return launchCfg.DataDir
+		}
+		return launchconfig.ResolveDataRoot(rawDataRoot, resolvedConfigPath, exeDir)
+	}
+
 	// 运行期状态从这里开始负责配置文件与索引的生命周期：
 	// 首次加载失败直接退出，之后的变化由重载接手。
 	source, err := live.Open(live.Options{
-		ConfigPath:  settings.configPath,
-		HTTPAddress: settings.httpAddress,
+		ConfigPath:      resolvedConfigPath,
+		HTTPAddress:     settings.httpAddress,
+		ResolveDataRoot: resolveDataRoot,
+		PortOverride:    launchCfg.Port,
 	})
 	if err != nil {
 		log.Printf("load runtime state: %v", err)

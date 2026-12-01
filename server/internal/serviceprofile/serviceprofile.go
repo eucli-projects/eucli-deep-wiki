@@ -71,14 +71,38 @@ func Load(dataDir string) (Profile, error) {
 // 文件存在但内容不合法时直接返回错误，不做任何修补：画像是口令的权威，
 // 静默改成默认值会让平台看到的口令与真正生效的口令不一致。
 func Ensure(dataDir string, seed Seed) (Profile, error) {
+	return EnsureWithPortOverride(dataDir, seed, nil)
+}
+
+// EnsureWithPortOverride 在 Ensure 的基础上支持来自启动配置的端口覆盖：
+//   - overridePort 为 nil 时，与 Ensure 完全等价，绝不改动已有的服务画像文件；
+//   - overridePort 非 nil 时，若画像已存在且端口不同则同步更新端口（保留既有口令），
+//     若画像不存在则用该端口生成并落盘。
+func EnsureWithPortOverride(dataDir string, seed Seed, overridePort *int) (Profile, error) {
+	if overridePort != nil {
+		if err := config.ValidatePort(*overridePort); err != nil {
+			return Profile{}, fmt.Errorf("启动配置端口无效: %w", err)
+		}
+	}
+
 	profile, err := Load(dataDir)
 	if err == nil {
+		if overridePort == nil || profile.Port == *overridePort {
+			return profile, nil
+		}
+		profile.Port = *overridePort
+		if err := write(dataDir, profile); err != nil {
+			return Profile{}, err
+		}
 		return profile, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return Profile{}, err
 	}
 
+	if overridePort != nil {
+		seed.Port = *overridePort
+	}
 	profile, err = generate(seed)
 	if err != nil {
 		return Profile{}, err
