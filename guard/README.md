@@ -1,3 +1,5 @@
+> 归属：[仓库总入口](../README.md)
+
 # 契约守护者 `eucli-deep-wiki-contract-guard`
 
 这个模块不属于任何一侧：它谁也不被谁依赖，却同时认识两侧，用**真实的服务端程序**
@@ -105,3 +107,5 @@ guard/
 `sync_busy` 曾经也在这张表里，现在不是：`harness/blackhole.go` 能造一个
 「接了电话不说话」的远端，那一轮真实同步会稳稳卡在握手上，闸门因此被真实占住；
 `error.sync_busy` 就在这个状态下让瘦身走完整条服务端路径。
+
+<!-- edm-dep: guard/contract/contract.go @ 28e6bf515669 -->

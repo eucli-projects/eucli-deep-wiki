@@ -1,3 +1,5 @@
+> 归属：[仓库总入口](../README.md)
+
 # launch：启动配置
 
 让同一个服务端在一台机器上同时跑多份、互不干扰。
@@ -22,3 +24,5 @@
 - 服务端启动时只读可执行文件旁边的 `launch.local.json`，与从哪个工作目录启动无关。
 - 命令行 `-http-address` 仍保留最高优先级（仅对当次运行生效）。
 - 正式发版打包（`tools/pack`）只包含编译后的可执行文件与打包配置，绝不包含 `launch.local.json`。
+
+<!-- edm-dep: launch/launch.example.json @ bfd8ee8e79f4 -->
