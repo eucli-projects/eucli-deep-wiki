@@ -64,4 +64,4 @@ go -C tools/pack run .
 ```
 
 <!-- edm-dep: go.work @ adfb82454a0a -->
-<!-- edm-dep: eucli-run.json @ c6e78a40f311 -->
+<!-- edm-dep: eucli-run.json @ cff0d025bcdf -->
