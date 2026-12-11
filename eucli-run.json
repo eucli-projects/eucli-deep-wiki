@@ -16,6 +16,8 @@
     "atom-static-lint": "go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..",
     "atom-secret-scan": "go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..",
     "atom-inst-server": "go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..",
+    "atom-inst-testdata": "go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..",
+    "testdata-list": "go -C .dev-tools run ./eucli-testdata list",
     "atom-version-check": "go -C tools/version run .",
     "atom-test-server": "go -C server test ./...",
     "atom-test-cli": "go -C cli test ./...",
@@ -23,8 +25,10 @@
     "atom-test-tools": "go -C tools/pack test ./... && go -C tools/version test ./...",
     "atom-test-devtools": "go -C .dev-tools test ./...",
     "atom-test-property": "go -C server test -count=1 -run \"^(TestProperty|Fuzz)\" ./... && go -C cli test -count=1 -run \"^(TestProperty|Fuzz)\" ./...",
+    "verify-fast": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static atom-test-property atom-test-devtools",
     "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
     "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-property atom-test-guard atom-test-tools atom-test-devtools",
-    "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-inst-server"
+    "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-inst-server",
+    "verify-all": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static verify-unit verify-instances atom-inst-testdata"
   }
 }
