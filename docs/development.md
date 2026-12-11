@@ -15,6 +15,25 @@ go -C guard test ./...              # 端到端契约守护者（含独立构建
 go -C tools/version run .           # 校验版本号一致性
 ```
 
+## 属性与模糊测试
+
+服务端与命令行各自维护属性测试（`TestProperty*`）与模糊测试（`Fuzz*`），只使用 Go 标准库：
+
+- 属性测试用固定种子的 `math/rand/v2` 生成随机输入，常规回归完全确定；需要放开探索时用
+  `EUCLI_DW_PROPERTY_SEED` 覆写种子。
+- 模糊测试的种子语料随常规测试一起回归；更深的探索用标准库 `-fuzz`，崩溃最小语料会写到
+  `testdata/fuzz/`，修复后应固化为回归用例。
+
+```powershell
+go -C server test -count=1 -run "^(TestProperty|Fuzz)" ./...   # 服务端属性 + 模糊种子回归
+go -C cli test -count=1 -run "^(TestProperty|Fuzz)" ./...      # 命令行属性 + 模糊种子回归
+
+# 单独放开某个目标的短时模糊探索
+go -C server test -run '^$' -fuzz '^FuzzVaultPathSafety$' -fuzztime=30s ./internal/vault
+```
+
+`atom-test-property` 原子同时跑两侧的上述回归，并已纳入 `verify-unit` 薄封装。
+
 ## 静态检查与密钥扫描
 
 静态规则唯一来源是仓库根 `.golangci.yml`；密钥扫描继承官方规则，配置在仓库根 `.gitleaks.toml`。
