@@ -147,7 +147,8 @@ func buildLintSteps(root, lintBin string) []checkStep {
 			name:    "golangci-lint " + module.name,
 			dir:     filepath.Join(root, module.dir),
 			command: lintBin,
-			args:    []string{"run", "--config", configPath, "./..."},
+			// 缓存目录由全机共享：与其它仓库的 lint 实例串行等待锁，避免并行检测直接失败。
+			args: []string{"run", "--allow-serial-runners", "--config", configPath, "./..."},
 		})
 	}
 	return steps

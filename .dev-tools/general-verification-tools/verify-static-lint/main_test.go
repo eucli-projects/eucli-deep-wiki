@@ -182,8 +182,9 @@ func TestBuildLintStepsCoversEveryModule(t *testing.T) {
 		if step.command != "golangci-lint" {
 			t.Fatalf("模块 %s 的命令 = %q，期望 golangci-lint", module.name, step.command)
 		}
-		if len(step.args) != 4 || step.args[0] != "run" || step.args[1] != "--config" || step.args[2] != configPath || step.args[3] != "./..." {
-			t.Fatalf("模块 %s 的参数 = %v，期望 run --config <root>/.golangci.yml ./...", module.name, step.args)
+		if len(step.args) != 5 || step.args[0] != "run" || step.args[1] != "--allow-serial-runners" ||
+			step.args[2] != "--config" || step.args[3] != configPath || step.args[4] != "./..." {
+			t.Fatalf("模块 %s 的参数 = %v，期望 run --allow-serial-runners --config <root>/.golangci.yml ./...", module.name, step.args)
 		}
 	}
 }
