@@ -59,18 +59,18 @@ func buildSpecs(repoRoot string, outputDir string) []buildSpec {
 		{
 			moduleDir: filepath.Join(repoRoot, "server"),
 			pkg:       "./cmd/eucli-deep-wiki-server",
-			output:    filepath.Join(outputDir, executableName("eucli-deep-wiki-server")),
+			output:    filepath.Join(outputDir, ExecutableName("eucli-deep-wiki-server")),
 		},
 		{
 			moduleDir: filepath.Join(repoRoot, "cli"),
 			pkg:       "./cmd/eucli-dw",
-			output:    filepath.Join(outputDir, executableName("eucli-dw")),
+			output:    filepath.Join(outputDir, ExecutableName("eucli-dw")),
 		},
 	}
 }
 
-// executableName 按当前平台补上可执行文件扩展名。
-func executableName(base string) string {
+// ExecutableName 按当前平台补上可执行文件扩展名。
+func ExecutableName(base string) string {
 	if runtime.GOOS == "windows" {
 		return base + ".exe"
 	}
