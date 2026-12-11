@@ -14,7 +14,7 @@ func writeJSON(stdout io.Writer, stderr io.Writer, value any) int {
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(value); err != nil {
-		fmt.Fprintf(stderr, "输出失败: %v\n", err)
+		printFormat(stderr, "输出失败: %v\n", err)
 		return exitFailure
 	}
 	return 0
@@ -26,10 +26,10 @@ func writeJSON(stdout io.Writer, stderr io.Writer, value any) int {
 func writeEntries(stdout io.Writer, entries []apiclient.Entry) {
 	for _, entry := range entries {
 		if entry.Type == "dir" {
-			fmt.Fprintf(stdout, "%s/\n", entry.Path)
+			printFormat(stdout, "%s/\n", entry.Path)
 			continue
 		}
-		fmt.Fprintf(stdout, "%s\t%d\n", entry.Path, entry.Size)
+		printFormat(stdout, "%s\t%d\n", entry.Path, entry.Size)
 	}
 }
 

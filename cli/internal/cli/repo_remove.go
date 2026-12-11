@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"strings"
 )
@@ -24,14 +23,14 @@ func runRepoRemove(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(flags.Arg(0)) == "" {
-		fmt.Fprintln(stderr, "用法: eucli-dw repo rm [参数] <仓库>")
+		printLine(stderr, "用法: eucli-dw repo rm [参数] <仓库>")
 		return exitUsage
 	}
 	name := strings.TrimSpace(flags.Arg(0))
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -46,7 +45,7 @@ func runRepoRemove(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if !result.Removed {
-		fmt.Fprintf(stdout, "%s 不在名单里，未做改动\n", result.Name)
+		printFormat(stdout, "%s 不在名单里，未做改动\n", result.Name)
 		return exitOK
 	}
 
@@ -54,11 +53,11 @@ func runRepoRemove(args []string, stdout io.Writer, stderr io.Writer) int {
 	// 只按「操作后还在不在」推断，会把「本来就没落盘」错说成「数据被删了」。
 	switch {
 	case !result.DataExisted:
-		fmt.Fprintf(stdout, "已从名单摘除 %s，磁盘上没有它的副本\n", result.Name)
+		printFormat(stdout, "已从名单摘除 %s，磁盘上没有它的副本\n", result.Name)
 	case result.DataKept:
-		fmt.Fprintf(stdout, "已从名单摘除 %s，磁盘数据保留\n", result.Name)
+		printFormat(stdout, "已从名单摘除 %s，磁盘数据保留\n", result.Name)
 	default:
-		fmt.Fprintf(stdout, "已从名单摘除 %s，磁盘数据已删除\n", result.Name)
+		printFormat(stdout, "已从名单摘除 %s，磁盘数据已删除\n", result.Name)
 	}
 	return exitOK
 }

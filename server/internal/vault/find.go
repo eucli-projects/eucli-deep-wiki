@@ -87,7 +87,7 @@ func (v *Vault) Find(name string, options FindOptions) (FindResult, error) {
 	if err != nil {
 		return FindResult{}, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	if _, err := root.Stat(rel); err != nil {
 		return FindResult{}, describe(err)
@@ -110,7 +110,7 @@ func (v *Vault) Find(name string, options FindOptions) (FindResult, error) {
 	matched := 0
 	walkErr := fs.WalkDir(root.FS(), rel, func(current string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return nil
+			return walkErr
 		}
 		if entry.IsDir() {
 			if entry.Name() == ".git" {
@@ -135,7 +135,7 @@ func (v *Vault) Find(name string, options FindOptions) (FindResult, error) {
 
 		info, err := entry.Info()
 		if err != nil {
-			return nil
+			return err
 		}
 		result.Entries = append(result.Entries, FoundEntry{
 			Name: entry.Name(),
@@ -159,7 +159,7 @@ func buildNameMatcher(pattern string, mode NameMatch) (func(string) bool, error)
 	if strings.ContainsAny(lowered, "*?[") {
 		// 语法错误在这里就报出来，避免「模式写错 → 一个都不匹配」的沉默。
 		if _, err := path.Match(lowered, ""); err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalidName, err)
+			return nil, fmt.Errorf("%w: %w", ErrInvalidName, err)
 		}
 		return func(candidate string) bool {
 			matched, err := path.Match(lowered, strings.ToLower(candidate))

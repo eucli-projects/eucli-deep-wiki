@@ -26,7 +26,7 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -38,10 +38,10 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	if options.asJSON {
 		if _, err := stdout.Write(raw); err != nil {
-			fmt.Fprintf(stderr, "输出失败: %v\n", err)
+			printFormat(stderr, "输出失败: %v\n", err)
 			return exitFailure
 		}
-		fmt.Fprintln(stdout)
+		printLine(stdout)
 		return 0
 	}
 
@@ -87,7 +87,7 @@ func renderStatus(stdout io.Writer, stderr io.Writer, raw json.RawMessage) int {
 		} `json:"lastReload"`
 	}
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		fmt.Fprintf(stderr, "解析状态失败: %v\n", err)
+		printFormat(stderr, "解析状态失败: %v\n", err)
 		return exitFailure
 	}
 
@@ -96,21 +96,21 @@ func renderStatus(stdout io.Writer, stderr io.Writer, raw json.RawMessage) int {
 		state = "运行中"
 	}
 
-	fmt.Fprintf(stdout, "状态:     %s\n", state)
+	printFormat(stdout, "状态:     %s\n", state)
 	if snapshot.Running {
-		fmt.Fprintf(stdout, "本轮开始: %s\n", orDash(snapshot.LastStartedAt))
-		fmt.Fprintf(stdout, "本轮进度: %d/%d\n", len(snapshot.Results), snapshot.Total)
-		fmt.Fprintf(stdout, "下轮预计: %s\n", orDash(snapshot.NextRunAt))
+		printFormat(stdout, "本轮开始: %s\n", orDash(snapshot.LastStartedAt))
+		printFormat(stdout, "本轮进度: %d/%d\n", len(snapshot.Results), snapshot.Total)
+		printFormat(stdout, "下轮预计: %s\n", orDash(snapshot.NextRunAt))
 	} else {
-		fmt.Fprintf(stdout, "上轮开始: %s\n", orDash(snapshot.LastStartedAt))
-		fmt.Fprintf(stdout, "上轮结束: %s\n", orDash(snapshot.LastFinishedAt))
-		fmt.Fprintf(stdout, "下轮预计: %s\n", orDash(snapshot.NextRunAt))
+		printFormat(stdout, "上轮开始: %s\n", orDash(snapshot.LastStartedAt))
+		printFormat(stdout, "上轮结束: %s\n", orDash(snapshot.LastFinishedAt))
+		printFormat(stdout, "下轮预计: %s\n", orDash(snapshot.NextRunAt))
 	}
 
-	fmt.Fprintf(stdout, "仓库数:   %d\n", snapshot.RepositoryCount)
-	fmt.Fprintf(stdout, "同步周期: %s\n", orDash(snapshot.SyncInterval))
-	fmt.Fprintf(stdout, "配置加载: %s\n", orDash(snapshot.ConfigLoadedAt))
-	fmt.Fprintf(stdout, "索引加载: %s\n", orDash(snapshot.IndexLoadedAt))
+	printFormat(stdout, "仓库数:   %d\n", snapshot.RepositoryCount)
+	printFormat(stdout, "同步周期: %s\n", orDash(snapshot.SyncInterval))
+	printFormat(stdout, "配置加载: %s\n", orDash(snapshot.ConfigLoadedAt))
+	printFormat(stdout, "索引加载: %s\n", orDash(snapshot.IndexLoadedAt))
 
 	counts := map[string]int{}
 	failures := []string{}
@@ -122,29 +122,29 @@ func renderStatus(stdout io.Writer, stderr io.Writer, raw json.RawMessage) int {
 	}
 
 	if snapshot.Running {
-		fmt.Fprintf(stdout, "已处理:   %d 个仓库 %s\n", len(snapshot.Results), formatCounts(counts))
+		printFormat(stdout, "已处理:   %d 个仓库 %s\n", len(snapshot.Results), formatCounts(counts))
 	} else {
-		fmt.Fprintf(stdout, "上轮结果: %d 个仓库 %s\n", len(snapshot.Results), formatCounts(counts))
+		printFormat(stdout, "上轮结果: %d 个仓库 %s\n", len(snapshot.Results), formatCounts(counts))
 	}
 
 	if len(snapshot.SingleResults) > 0 {
 		last := snapshot.SingleResults[len(snapshot.SingleResults)-1]
-		fmt.Fprintf(stdout, "最近按需: %s %s\n", last.Name, last.Action)
+		printFormat(stdout, "最近按需: %s %s\n", last.Name, last.Action)
 		if last.Error != "" {
 			failures = append(failures, last.Name+": "+last.Error)
 		}
 	}
 
 	if len(failures) > 0 {
-		fmt.Fprintln(stdout, "失败明细:")
+		printLine(stdout, "失败明细:")
 		for _, line := range failures {
-			fmt.Fprintf(stdout, "  %s\n", line)
+			printFormat(stdout, "  %s\n", line)
 		}
 	}
 
-	fmt.Fprintf(stdout, "最近重载: %s\n", formatReload(snapshot.LastReload.At, snapshot.LastReload.ConfigReloaded, snapshot.LastReload.IndexReloaded, snapshot.LastReload.Error))
+	printFormat(stdout, "最近重载: %s\n", formatReload(snapshot.LastReload.At, snapshot.LastReload.ConfigReloaded, snapshot.LastReload.IndexReloaded, snapshot.LastReload.Error))
 	if len(snapshot.NeedsRestart) > 0 {
-		fmt.Fprintf(stdout, "需要重启: %s（改在配置文件里，重启服务后才生效）\n", strings.Join(snapshot.NeedsRestart, ", "))
+		printFormat(stdout, "需要重启: %s（改在配置文件里，重启服务后才生效）\n", strings.Join(snapshot.NeedsRestart, ", "))
 	}
 	return 0
 }
@@ -183,9 +183,9 @@ func printBlocked(stdout io.Writer, states map[string]apiclient.RepoState) {
 	}
 	sort.Strings(names)
 
-	fmt.Fprintf(stdout, "停止同步: %d 个仓库\n", len(names))
+	printFormat(stdout, "停止同步: %d 个仓库\n", len(names))
 	for _, name := range names {
-		fmt.Fprintf(stdout, "  %s (%s)\n", name, formatBytes(states[name].BlockedSize))
+		printFormat(stdout, "  %s (%s)\n", name, formatBytes(states[name].BlockedSize))
 	}
 }
 

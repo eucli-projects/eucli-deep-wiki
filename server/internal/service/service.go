@@ -66,10 +66,12 @@ func Main(args []string, stdout io.Writer, stderr io.Writer) int {
 func printVersion(stdout io.Writer, stderr io.Writer) int {
 	info, err := release.Load()
 	if err != nil {
-		fmt.Fprintf(stderr, "%v\n", err)
+		_, _ = fmt.Fprintf(stderr, "%v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "%s %s\n", ProgramName, info.Version)
+	if _, err := fmt.Fprintf(stdout, "%s %s\n", ProgramName, info.Version); err != nil {
+		return 1
+	}
 	return 0
 }
 
@@ -78,7 +80,7 @@ func parse(args []string, stderr io.Writer) (options, int, bool) {
 	flags := flag.NewFlagSet(ProgramName, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
-		fmt.Fprintf(flags.Output(), "用法: %s [参数]\n", ProgramName)
+		_, _ = fmt.Fprintf(flags.Output(), "用法: %s [参数]\n", ProgramName)
 		flags.PrintDefaults()
 	}
 
@@ -94,7 +96,7 @@ func parse(args []string, stderr io.Writer) (options, int, bool) {
 		return options{}, 2, true
 	}
 	if flags.NArg() > 0 {
-		fmt.Fprintf(stderr, "%s 不接受位置参数: %v\n", ProgramName, flags.Args())
+		_, _ = fmt.Fprintf(stderr, "%s 不接受位置参数: %v\n", ProgramName, flags.Args())
 		return options{}, 2, true
 	}
 

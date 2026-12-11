@@ -215,7 +215,7 @@ func slug(value string) string {
 func jsonObject(outcome harness.Outcome) (map[string]any, error) {
 	var payload map[string]any
 	if err := json.Unmarshal([]byte(outcome.Stdout), &payload); err != nil {
-		return nil, fmt.Errorf("输出不是 JSON 对象: %v；原文=%s", err, trimForMessage(outcome.Stdout))
+		return nil, fmt.Errorf("输出不是 JSON 对象: %w；原文=%s", err, trimForMessage(outcome.Stdout))
 	}
 	return payload, nil
 }

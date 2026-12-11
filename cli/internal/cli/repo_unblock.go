@@ -24,14 +24,14 @@ func runRepoUnblock(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() != 1 || strings.TrimSpace(flags.Arg(0)) == "" {
-		fmt.Fprintln(stderr, "用法: eucli-dw repo unblock [参数] <仓库>")
+		printLine(stderr, "用法: eucli-dw repo unblock [参数] <仓库>")
 		return exitUsage
 	}
 	name := strings.TrimSpace(flags.Arg(0))
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -47,10 +47,10 @@ func runRepoUnblock(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if !result.Cleared {
-		fmt.Fprintf(stdout, "%s 未处于停止同步状态，无需解除\n", result.Name)
+		printFormat(stdout, "%s 未处于停止同步状态，无需解除\n", result.Name)
 		return exitOK
 	}
-	fmt.Fprintf(stdout, "已解除 %s 的同步限制：%s；下一轮同步会重新尝试\n",
+	printFormat(stdout, "已解除 %s 的同步限制：%s；下一轮同步会重新尝试\n",
 		result.Name, describePreviousState(result.Previous))
 	return exitOK
 }

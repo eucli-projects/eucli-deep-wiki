@@ -28,23 +28,23 @@ func runGet(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() < 2 {
-		fmt.Fprintln(stderr, "用法: eucli-dw get [参数] <仓库> <路径>...")
+		printLine(stderr, "用法: eucli-dw get [参数] <仓库> <路径>...")
 		return exitUsage
 	}
 
 	span, err := params.ParseLineRange(*lines)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitUsage
 	}
 	if *maxBytes < 0 {
-		fmt.Fprintln(stderr, "--max-bytes 必须是非负整数")
+		printLine(stderr, "--max-bytes 必须是非负整数")
 		return exitUsage
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -95,7 +95,7 @@ func writeRangeHint(stderr io.Writer, label string, file apiclient.File, withLab
 	}
 
 	if file.FirstLine > file.TotalLines {
-		fmt.Fprintf(stderr, "%s文件只有 %d 行，请求的起始行超出末尾\n", prefix, file.TotalLines)
+		printFormat(stderr, "%s文件只有 %d 行，请求的起始行超出末尾\n", prefix, file.TotalLines)
 		return
 	}
 	if file.LastLine >= file.TotalLines && file.Truncated == "" {
@@ -103,7 +103,7 @@ func writeRangeHint(stderr io.Writer, label string, file apiclient.File, withLab
 	}
 
 	if file.FirstLine > file.LastLine {
-		fmt.Fprintf(stderr, "%s第 %d 行就超过 --max-bytes，未输出任何内容\n", prefix, file.FirstLine)
+		printFormat(stderr, "%s第 %d 行就超过 --max-bytes，未输出任何内容\n", prefix, file.FirstLine)
 		return
 	}
 
@@ -112,5 +112,5 @@ func writeRangeHint(stderr io.Writer, label string, file apiclient.File, withLab
 	if file.Truncated == apiclient.TruncatedByBytes {
 		how = fmt.Sprintf("已按 --max-bytes 截断到第 %d 行（从第 %d 行起）", file.LastLine, file.FirstLine)
 	}
-	fmt.Fprintf(stderr, "%s%s，共 %d 行；继续用 --lines %d-\n", prefix, how, file.TotalLines, file.LastLine+1)
+	printFormat(stderr, "%s%s，共 %d 行；继续用 --lines %d-\n", prefix, how, file.TotalLines, file.LastLine+1)
 }

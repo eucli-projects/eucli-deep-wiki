@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"io"
 	"os"
 )
@@ -15,7 +14,7 @@ func noteClamped(stderr io.Writer, name string, requested int, limit int) {
 	if requested <= limit {
 		return
 	}
-	fmt.Fprintf(stderr, "（--%s 已按上限 %d 处理）\n", name, limit)
+	printFormat(stderr, "（--%s 已按上限 %d 处理）\n", name, limit)
 }
 
 // noteOnce 是把「这条说明只说一次」落地的唯一实现。
@@ -48,7 +47,7 @@ func (l *noticeLog) noteOnce(stderr io.Writer, interactive bool, message string)
 		return
 	}
 	l.seen[message] = struct{}{}
-	fmt.Fprintln(stderr, message)
+	printLine(stderr, message)
 }
 
 // isTerminal 判断数据出口是不是一个交互终端。

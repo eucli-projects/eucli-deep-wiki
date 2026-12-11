@@ -110,7 +110,7 @@ func isNetworkError(err error) bool {
 // reportError 输出错误；带 --json 时给出结构化错误，便于程序判断。
 func reportError(stderr io.Writer, err error, asJSON bool) {
 	if !asJSON {
-		fmt.Fprintf(stderr, "失败: %s\n", describeFailure(err))
+		printFormat(stderr, "失败: %s\n", describeFailure(err))
 		return
 	}
 

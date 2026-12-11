@@ -1,5 +1,5 @@
 {
-  "$comment": "eucli-deep-wiki 动作清单（eucli-run.json）；打包直接调用仓库自带的 tools/pack。",
+  "$comment": "eucli-deep-wiki 动作清单（eucli-run.json）：底层原子可单独直调，上层薄封装只按动作名引用编排；打包直接调用仓库自带的 tools/pack。",
   "actions": {
     "package": {
       "command": "go -C tools/pack run .",
@@ -12,6 +12,16 @@
     "version-check": "go -C tools/version run .",
     "server-test": "go -C server test ./...",
     "cli-test": "go -C cli test ./...",
-    "guard-test": "go -C guard test ./..."
+    "guard-test": "go -C guard test ./...",
+    "atom-static-lint": "go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..",
+    "atom-secret-scan": "go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..",
+    "atom-version-check": "go -C tools/version run .",
+    "atom-test-server": "go -C server test ./...",
+    "atom-test-cli": "go -C cli test ./...",
+    "atom-test-guard": "go -C guard test ./...",
+    "atom-test-tools": "go -C tools/pack test ./... && go -C tools/version test ./...",
+    "atom-test-devtools": "go -C .dev-tools test ./...",
+    "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
+    "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-guard atom-test-tools atom-test-devtools"
   }
 }

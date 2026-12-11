@@ -115,9 +115,9 @@ func TestTreeListsMultipleDirectoriesInCommandOrder(t *testing.T) {
 		if target == "src" {
 			time.Sleep(30 * time.Millisecond)
 		}
-		_, _ = w.Write([]byte(fmt.Sprintf(
+		_, _ = fmt.Fprintf(w,
 			`{"repo":"example","path":%q,"depth":1,"entries":[{"name":"file.txt","path":"%s/file.txt","type":"file","size":%d,"depth":1}],"truncated":false}`,
-			target, target, len(target))))
+			target, target, len(target))
 	}))
 	defer server.Close()
 
@@ -401,7 +401,7 @@ func TestTreeJSONAggregatesSegmentsAndFailures(t *testing.T) {
 		t.Fatalf("段数 = %d, want 2", len(many))
 	}
 
-	code, stdout, stderr = runWithServer(t, server, "tree", "example", "src", "missing", "--json")
+	code, stdout, _ = runWithServer(t, server, "tree", "example", "src", "missing", "--json")
 	if code != exitNotFound {
 		t.Fatalf("code = %d, want %d", code, exitNotFound)
 	}

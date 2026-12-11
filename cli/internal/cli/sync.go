@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"time"
 )
@@ -33,17 +32,17 @@ func runSync(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if !*all && flags.NArg() != 1 {
-		fmt.Fprintln(stderr, "用法: eucli-dw sync <仓库>   或   eucli-dw sync --all")
+		printLine(stderr, "用法: eucli-dw sync <仓库>   或   eucli-dw sync --all")
 		return 2
 	}
 	if *all && flags.NArg() > 0 {
-		fmt.Fprintln(stderr, "sync --all 与仓库名不能同时使用：要么同步一个，要么同步全部")
+		printLine(stderr, "sync --all 与仓库名不能同时使用：要么同步一个，要么同步全部")
 		return 2
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return 1
 	}
 
@@ -55,7 +54,7 @@ func runSync(args []string, stdout io.Writer, stderr io.Writer) int {
 		if options.asJSON {
 			return writeJSON(stdout, stderr, map[string]string{"status": "started"})
 		}
-		fmt.Fprintln(stdout, "已触发一轮全量同步，用 `eucli-dw status` 查看进度")
+		printLine(stdout, "已触发一轮全量同步，用 `eucli-dw status` 查看进度")
 		return 0
 	}
 
@@ -84,9 +83,9 @@ func runSync(args []string, stdout io.Writer, stderr io.Writer) int {
 		return 0
 	}
 
-	fmt.Fprintf(stdout, "%s\t%s\t%s\n", result.Name, result.Action, formatDuration(result.Duration))
+	printFormat(stdout, "%s\t%s\t%s\n", result.Name, result.Action, formatDuration(result.Duration))
 	if result.Error != "" {
-		fmt.Fprintf(stderr, "%s\n", result.Error)
+		printFormat(stderr, "%s\n", result.Error)
 		return 1
 	}
 	return 0

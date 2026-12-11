@@ -30,13 +30,13 @@ func runFind(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() < 2 {
-		fmt.Fprintln(stderr, "用法: eucli-dw find [参数] <仓库> <文件名或通配符>")
+		printLine(stderr, "用法: eucli-dw find [参数] <仓库> <文件名或通配符>")
 		return 2
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -61,20 +61,20 @@ func runFind(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if len(result.Entries) == 0 {
-		fmt.Fprintf(stderr, "没有匹配的文件（已检查 %d 个文件）\n", result.Scanned)
+		printFormat(stderr, "没有匹配的文件（已检查 %d 个文件）\n", result.Scanned)
 		suggestSubstring(ctx, client, repo, pattern, *searchPath, *substring, *offset, stderr)
 		return 0
 	}
 
 	for _, entry := range result.Entries {
-		fmt.Fprintf(stdout, "%s\t%d\n", entry.Path, entry.Size)
+		printFormat(stdout, "%s\t%d\n", entry.Path, entry.Size)
 	}
 	if result.Truncated {
 		limitNote := fmt.Sprintf("本次最多返回 %d 条，单次最多返回 %d 条", params.NormalizeFindLimit(*limit), params.MaxFindLimit)
 		if *limit > params.MaxFindLimit {
 			limitNote = fmt.Sprintf("单次最多返回 %d 条，--limit 已按上限处理", params.MaxFindLimit)
 		}
-		fmt.Fprintf(stderr, "（还有更多结果，可用 --offset %d 继续；已检查 %d 个文件；%s）\n",
+		printFormat(stderr, "（还有更多结果，可用 --offset %d 继续；已检查 %d 个文件；%s）\n",
 			result.Offset+len(result.Entries), result.Scanned, limitNote)
 	}
 	return 0
@@ -117,6 +117,6 @@ func suggestSubstring(
 	if hint.Truncated {
 		amount = fmt.Sprintf("至少 %d 个", len(hint.Entries))
 	}
-	fmt.Fprintf(stderr, "另有 %s文件名包含 %q（如 %s），加 --substring 查看\n",
+	printFormat(stderr, "另有 %s文件名包含 %q（如 %s），加 --substring 查看\n",
 		amount, pattern, hint.Entries[0].Path)
 }

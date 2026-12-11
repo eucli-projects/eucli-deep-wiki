@@ -303,11 +303,11 @@ func (r *Runner) CheckRemote(ctx context.Context, name string) (RemoteStatus, er
 	}
 
 	status := RemoteStatus{Repo: target.Name}
-	if err := r.git.ProbeRemote(ctx, target.URL); err != nil {
-		status.Error = err.Error()
-		return status, nil
+	if probeErr := r.git.ProbeRemote(ctx, target.URL); probeErr != nil {
+		status.Error = probeErr.Error()
+	} else {
+		status.Reachable = true
 	}
-	status.Reachable = true
 	return status, nil
 }
 

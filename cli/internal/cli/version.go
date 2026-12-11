@@ -2,7 +2,6 @@ package cli
 
 import (
 	"flag"
-	"fmt"
 	"io"
 	"runtime/debug"
 )
@@ -23,13 +22,13 @@ func runVersion(args []string, stdout io.Writer, stderr io.Writer) int {
 		return writeJSON(stdout, stderr, info)
 	}
 
-	fmt.Fprintf(stdout, "eucli-dw %s\n", info["version"])
-	fmt.Fprintf(stdout, "go:     %s\n", info["go"])
+	printFormat(stdout, "eucli-dw %s\n", info["version"])
+	printFormat(stdout, "go:     %s\n", info["go"])
 	if info["revision"] != "" {
-		fmt.Fprintf(stdout, "commit: %s\n", info["revision"])
+		printFormat(stdout, "commit: %s\n", info["revision"])
 	}
 	if info["time"] != "" {
-		fmt.Fprintf(stdout, "built:  %s\n", info["time"])
+		printFormat(stdout, "built:  %s\n", info["time"])
 	}
 	return 0
 }

@@ -27,7 +27,7 @@ func runRepoList(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -42,7 +42,7 @@ func runRepoList(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if len(repositories) == 0 {
-		fmt.Fprintln(stdout, "名单为空")
+		printLine(stdout, "名单为空")
 		return exitOK
 	}
 
@@ -58,7 +58,7 @@ func runRepoList(args []string, stdout io.Writer, stderr io.Writer) int {
 		if markers := markersOf(repository); markers != "" {
 			line += "\t" + markers
 		}
-		fmt.Fprintln(stdout, line)
+		printLine(stdout, line)
 	}
 	return exitOK
 }

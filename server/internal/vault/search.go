@@ -38,7 +38,7 @@ type OversizedFile struct {
 	Size int64  `json:"size"`
 }
 
-// SearchOptions 描述一次检索的边界。
+// SearchOptions 描述一次检索的范围。
 type SearchOptions struct {
 	Query  string
 	Path   string
@@ -99,7 +99,7 @@ func (v *Vault) Search(name string, options SearchOptions) (SearchResult, error)
 	if err != nil {
 		return SearchResult{}, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	if _, err := root.Stat(rel); err != nil {
 		return SearchResult{}, describe(err)
@@ -271,7 +271,7 @@ func (s *searchScan) enqueue(ctx context.Context, root *os.Root, rel string, job
 	index := 0
 	return fs.WalkDir(root.FS(), rel, func(current string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return nil
+			return walkErr
 		}
 		if entry.IsDir() {
 			if entry.Name() == ".git" {
@@ -282,7 +282,7 @@ func (s *searchScan) enqueue(ctx context.Context, root *os.Root, rel string, job
 
 		info, err := entry.Info()
 		if err != nil {
-			return nil
+			return err
 		}
 		if info.Size() > s.maxFileBytes {
 			s.recordOversized(current, info.Size())
@@ -436,7 +436,7 @@ func buildMatches(root *os.Root, window []matchRef, context int) []Match {
 	return matches
 }
 
-// contextAround 取出命中行前后各 context 行，越出文件边界就少给几行。
+// contextAround 取出命中行前后各 context 行，越出文件范围就少给几行。
 func contextAround(lines []string, line int, context int) ([]ContextLine, []ContextLine) {
 	before := make([]ContextLine, 0, context)
 	for number := max(line-context, 1); number < line; number++ {

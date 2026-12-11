@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -23,14 +22,14 @@ func runCache(args []string, stdout io.Writer, stderr io.Writer) int {
 	case "clean":
 		return runCacheClean(args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "未知 cache 子命令: %s\n", args[0])
+		printFormat(stderr, "未知 cache 子命令: %s\n", args[0])
 		printCacheUsage(stderr)
 		return exitUsage
 	}
 }
 
 func printCacheUsage(out io.Writer) {
-	fmt.Fprint(out, `用法: eucli-dw cache <子命令> [参数]
+	printText(out, `用法: eucli-dw cache <子命令> [参数]
 
 子命令:
   list [--json]         列出服务端缓存产物：文件名、归属仓库、提交、字节数、修改时间

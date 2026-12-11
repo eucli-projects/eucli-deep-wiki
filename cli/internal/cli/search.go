@@ -30,17 +30,17 @@ func runSearch(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() < 2 {
-		fmt.Fprintln(stderr, "用法: eucli-dw search [参数] <仓库> <关键词>")
+		printLine(stderr, "用法: eucli-dw search [参数] <仓库> <关键词>")
 		return 2
 	}
 	if *contextLines < 0 {
-		fmt.Fprintln(stderr, "--context 不能为负")
+		printLine(stderr, "--context 不能为负")
 		return 2
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -64,7 +64,7 @@ func runSearch(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if len(result.Matches) == 0 {
-		fmt.Fprintf(stderr, "没有命中（已扫描 %d 个文件，偏移 %d）\n", result.Scanned, result.Offset)
+		printFormat(stderr, "没有命中（已扫描 %d 个文件，偏移 %d）\n", result.Scanned, result.Offset)
 		writeOversized(stderr, result)
 		return 0
 	}
@@ -73,7 +73,7 @@ func runSearch(args []string, stdout io.Writer, stderr io.Writer) int {
 	noteClamped(stderr, "context", *contextLines, params.MaxSearchContext)
 	noteClamped(stderr, "limit", *limit, params.MaxSearchLimit)
 	if result.Truncated {
-		fmt.Fprintf(stderr, "（还有更多命中，可用 --offset %d 继续；已扫描 %d 个文件）\n",
+		printFormat(stderr, "（还有更多命中，可用 --offset %d 继续；已扫描 %d 个文件）\n",
 			result.Offset+len(result.Matches), result.Scanned)
 	}
 	writeOversized(stderr, result)
@@ -99,7 +99,7 @@ func writeMatches(stdout io.Writer, matches []apiclient.Match, withContext bool)
 			if !line.matched {
 				continue
 			}
-			fmt.Fprintf(stdout, "%s:%d: %s\n", line.path, line.line, line.text)
+			printFormat(stdout, "%s:%d: %s\n", line.path, line.line, line.text)
 		}
 		return
 	}
@@ -109,15 +109,15 @@ func writeMatches(stdout io.Writer, matches []apiclient.Match, withContext bool)
 	for _, line := range lines {
 		if line.path != lastPath || (lastLine != 0 && line.line != lastLine+1) {
 			if lastPath != "" {
-				fmt.Fprintln(stdout, "--")
+				printLine(stdout, "--")
 			}
 			lastPath = line.path
 		}
 
 		if line.matched {
-			fmt.Fprintf(stdout, "%s:%d: %s\n", line.path, line.line, line.text)
+			printFormat(stdout, "%s:%d: %s\n", line.path, line.line, line.text)
 		} else {
-			fmt.Fprintf(stdout, "%s-%d- %s\n", line.path, line.line, line.text)
+			printFormat(stdout, "%s-%d- %s\n", line.path, line.line, line.text)
 		}
 		lastLine = line.line
 	}
@@ -177,11 +177,11 @@ func writeOversized(stderr io.Writer, result apiclient.SearchResult) {
 		return
 	}
 
-	fmt.Fprintf(stderr, "（跳过 %d 个超过单文件上限的文件，它们没有参与检索）\n", result.OversizedCount)
+	printFormat(stderr, "（跳过 %d 个超过单文件上限的文件，它们没有参与检索）\n", result.OversizedCount)
 	for _, file := range result.Oversized {
-		fmt.Fprintf(stderr, "  %s\t%s\n", file.Path, formatBytes(file.Size))
+		printFormat(stderr, "  %s\t%s\n", file.Path, formatBytes(file.Size))
 	}
 	if remaining := result.OversizedCount - len(result.Oversized); remaining > 0 {
-		fmt.Fprintf(stderr, "  另有 %d 个未列出\n", remaining)
+		printFormat(stderr, "  另有 %d 个未列出\n", remaining)
 	}
 }

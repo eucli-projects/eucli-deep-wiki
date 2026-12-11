@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"sort"
 	"strings"
@@ -37,14 +36,14 @@ func runRepo(args []string, stdout io.Writer, stderr io.Writer) int {
 	case "check":
 		return runRepoCheck(args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "未知 repo 子命令: %s\n", args[0])
+		printFormat(stderr, "未知 repo 子命令: %s\n", args[0])
 		printRepoUsage(stderr)
 		return exitUsage
 	}
 }
 
 func printRepoUsage(out io.Writer) {
-	fmt.Fprint(out, `用法: eucli-dw repo <子命令> [参数]
+	printText(out, `用法: eucli-dw repo <子命令> [参数]
 
 子命令:
   add <地址>...                 加入名单，整批原子
