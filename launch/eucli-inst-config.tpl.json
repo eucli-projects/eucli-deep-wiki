@@ -1,0 +1,13 @@
+{
+  "dataRoot": "data",
+  "repositoryRoot": "repository",
+  "repositoryIndex": "repositories.json",
+  "syncInterval": "6h",
+  "gitCommandTimeout": "2m",
+  "maxParallelSyncs": 1,
+  "httpAddress": "127.0.0.1:{{port.api}}",
+  "defaultHistory": "shallow",
+  "gcThresholdMB": 2048,
+  "gcGrowthMB": 300,
+  "sizeLimitMB": 5120
+}

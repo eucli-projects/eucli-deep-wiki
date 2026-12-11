@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | [verify-static-lint](verify-static-lint/README.md) | 六个 Go 模块的 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 | 运行静态门禁或新增 Go 模块时 |
 | [verify-secret-scan](verify-secret-scan/README.md) | `gitleaks` 工作区、暂存区与全量历史密钥扫描 | 提交前自检或核对密钥扫描规则时 |
+| [verify-inst-server](verify-inst-server/README.md) | 经本机 `eucli-inst` 托管真实服务端，用真实命令行完成隔离实例端到端验收 | 改动服务启动、鉴权、画像或命令行业务链路时 |
 
 ## 公共约定
 
