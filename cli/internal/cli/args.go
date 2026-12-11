@@ -42,6 +42,12 @@ func parseArgs(flags *flag.FlagSet, args []string) error {
 		}
 	}
 
+	// 首个位置参数以 - 开头时，必须由终止符把它和标志解析器隔开；否则解析器
+	// 会把它当成标志。没有这种位置参数时不留终止符——它可能被末尾缺值的
+	// 标志当成值吞掉，反而掩盖了「缺少参数」的错误。
+	if len(positional) > 0 && strings.HasPrefix(positional[0], "-") {
+		options = append(options, "--")
+	}
 	err := flags.Parse(append(options, positional...))
 	if errors.Is(err, flag.ErrHelp) {
 		return errHelpRequested

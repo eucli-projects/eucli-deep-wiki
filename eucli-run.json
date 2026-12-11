@@ -22,8 +22,9 @@
     "atom-test-guard": "go -C guard test ./...",
     "atom-test-tools": "go -C tools/pack test ./... && go -C tools/version test ./...",
     "atom-test-devtools": "go -C .dev-tools test ./...",
+    "atom-test-property": "go -C server test -count=1 -run \"^(TestProperty|Fuzz)\" ./... && go -C cli test -count=1 -run \"^(TestProperty|Fuzz)\" ./...",
     "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
-    "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-guard atom-test-tools atom-test-devtools",
+    "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-property atom-test-guard atom-test-tools atom-test-devtools",
     "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-inst-server"
   }
 }

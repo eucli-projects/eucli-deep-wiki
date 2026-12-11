@@ -170,13 +170,17 @@ func runConfigPath(args []string, stdout io.Writer, stderr io.Writer) int {
 	return 0
 }
 
-// maskKey 只露出首尾各四位，避免整串 key 出现在屏幕与日志里。
+// maskKey 只露出首尾各四个字符，避免整串 key 出现在屏幕与日志里。
+//
+// 按字符而不是字节切分：钥匙允许中文等多字节字符，按字节切会把 UTF-8
+// 序列拦腰截断，输出既不可读也不再是合法文本。
 func maskKey(key string) string {
 	if key == "" {
 		return "（未设置）"
 	}
-	if len(key) <= 8 {
+	runes := []rune(key)
+	if len(runes) <= 8 {
 		return "****"
 	}
-	return key[:4] + "****" + key[len(key)-4:]
+	return string(runes[:4]) + "****" + string(runes[len(runes)-4:])
 }
