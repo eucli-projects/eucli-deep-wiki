@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/x509"
-	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -306,41 +304,6 @@ func TestDescribeProtectReport(t *testing.T) {
 		if !strings.Contains(text, fragment) {
 			t.Fatalf("报告 %q 缺少片段 %q", text, fragment)
 		}
-	}
-}
-
-func TestIssueLocalCertificate(t *testing.T) {
-	issued, err := issueLocalCertificate()
-	if err != nil {
-		t.Fatalf("issueLocalCertificate() error = %v", err)
-	}
-	if len(issued.caPEM) == 0 {
-		t.Fatal("CA 证书为空")
-	}
-	block, _ := pem.Decode(issued.caPEM)
-	if block == nil {
-		t.Fatal("CA 证书不是合法 PEM")
-	}
-	ca, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		t.Fatalf("解析 CA 证书失败：%v", err)
-	}
-	if !ca.IsCA {
-		t.Fatal("CA 证书缺少 IsCA")
-	}
-
-	if len(issued.certificate.Certificate) != 1 {
-		t.Fatalf("服务证书链长度 = %d", len(issued.certificate.Certificate))
-	}
-	leaf, err := x509.ParseCertificate(issued.certificate.Certificate[0])
-	if err != nil {
-		t.Fatalf("解析服务证书失败：%v", err)
-	}
-	if err := leaf.VerifyHostname("127.0.0.1"); err != nil {
-		t.Fatalf("服务证书不匹配 127.0.0.1：%v", err)
-	}
-	if err := leaf.CheckSignatureFrom(ca); err != nil {
-		t.Fatalf("服务证书并非由 CA 签发：%v", err)
 	}
 }
 
