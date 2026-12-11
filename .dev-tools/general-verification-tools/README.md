@@ -1,0 +1,18 @@
+> 归属：[开发工具区](../README.md)
+
+# general-verification-tools：长期验证工具
+
+本目录按测试主题存放可单独运行的验证原子；原子之上由 `eucli-run.json` 的薄封装按动作名自由编排。
+
+## 当前入住工具
+
+| 工具 | 干嘛的 | 什么时候必读 |
+| --- | --- | --- |
+| [verify-static-lint](verify-static-lint/README.md) | 六个 Go 模块的 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 | 运行静态门禁或新增 Go 模块时 |
+| [verify-secret-scan](verify-secret-scan/README.md) | `gitleaks` 工作区、暂存区与全量历史密钥扫描 | 提交前自检或核对密钥扫描规则时 |
+
+## 公共约定
+
+- 每个工具自带独立 `README.md`，只读验证，不向仓库写入产物。
+- 原子可单独直调；`verify-static` 等薄封装只按动作名引用 `eucli-run.json` 中登记的原子，不内嵌验证逻辑。
+- 任一原子失败即非零退出，由薄封装原样透传。
