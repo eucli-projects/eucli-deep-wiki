@@ -65,7 +65,7 @@ func runRepoCheck(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -76,7 +76,7 @@ func runRepoCheck(args []string, stdout io.Writer, stderr io.Writer) int {
 		return exitCodeFor(err)
 	}
 	if len(names) == 0 && !options.asJSON {
-		fmt.Fprintln(stdout, "名单里没有仓库，无需探测")
+		printLine(stdout, "名单里没有仓库，无需探测")
 		return exitOK
 	}
 
@@ -98,9 +98,9 @@ func runRepoCheck(args []string, stdout io.Writer, stderr io.Writer) int {
 		if probe.detail != "" {
 			line += "\t" + probe.detail
 		}
-		fmt.Fprintln(stdout, line)
+		printLine(stdout, line)
 	}
-	fmt.Fprintln(stdout, probeSummary(probes))
+	printLine(stdout, probeSummary(probes))
 	return probeExitCode(probes)
 }
 

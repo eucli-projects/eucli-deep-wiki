@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 )
 
@@ -23,7 +22,7 @@ func runCacheList(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -38,12 +37,12 @@ func runCacheList(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if len(listing.Files) == 0 {
-		fmt.Fprintln(stdout, "缓存为空")
+		printLine(stdout, "缓存为空")
 		return exitOK
 	}
 
 	for _, file := range listing.Files {
-		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\t%s\n",
+		printFormat(stdout, "%s\t%s\t%s\t%s\t%s\n",
 			file.Name,
 			orDash(file.Repo),
 			shortRevision(file.Revision),
@@ -51,6 +50,6 @@ func runCacheList(args []string, stdout io.Writer, stderr io.Writer) int {
 			formatTime(file.ModifiedAt),
 		)
 	}
-	fmt.Fprintf(stdout, "合计 %d 个文件，%s\n", len(listing.Files), formatBytes(listing.TotalBytes))
+	printFormat(stdout, "合计 %d 个文件，%s\n", len(listing.Files), formatBytes(listing.TotalBytes))
 	return exitOK
 }

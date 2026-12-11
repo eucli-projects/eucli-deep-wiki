@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -103,11 +104,7 @@ func (command *Command) run(full []string) Outcome {
 
 // asExitError 把错误转成进程退出错误。
 func asExitError(err error, target **exec.ExitError) bool {
-	if exitError, ok := err.(*exec.ExitError); ok {
-		*target = exitError
-		return true
-	}
-	return false
+	return errors.As(err, target)
 }
 
 // trim 把多行输出压成一行，便于放进断言消息。

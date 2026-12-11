@@ -52,13 +52,13 @@ func runRepos(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 	sortBy, err := parseRepoOrder(*order)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return 2
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -74,7 +74,7 @@ func runRepos(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	if len(repositories) == 0 {
-		fmt.Fprintln(stdout, "服务器上没有仓库")
+		printLine(stdout, "服务器上没有仓库")
 		return 0
 	}
 
@@ -89,7 +89,7 @@ func runRepos(args []string, stdout io.Writer, stderr io.Writer) int {
 		if markers := markersOf(repository); markers != "" {
 			line += "\t" + markers
 		}
-		fmt.Fprintln(stdout, line)
+		printLine(stdout, line)
 	}
 	return 0
 }

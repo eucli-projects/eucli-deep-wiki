@@ -1,0 +1,81 @@
+# eucli-deep-wiki 的 golangci-lint 配置：覆盖缺陷防护、可读性与复杂度控制及声明式工程规矩。
+# 测试文件与 guard/harness 夹具仅豁免复杂度、嵌套、时延禁令与清理类检查；
+# 资源关闭、死代码、静态缺陷与导入隔离对全部代码保持覆盖。
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # 一、防真实缺陷与资源泄漏
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - nilerr
+    - errorlint
+    - unconvert
+    - misspell
+    # 二、代码可读性与复杂度控制
+    - nestif
+    - gocognit
+    # 三、声明式工程规矩（带修复指引）
+    - depguard
+    - forbidigo
+
+  settings:
+    staticcheck:
+      checks:
+        - "all"
+        - "-ST1000"
+        - "-ST1003"
+        - "-ST1005"
+        - "-ST1016"
+        - "-ST1020"
+        - "-ST1021"
+        - "-ST1022"
+    nestif:
+      min-complexity: 6
+    gocognit:
+      min-complexity: 35
+    forbidigo:
+      forbid:
+        - pattern: '^time\.Sleep$'
+          msg: "禁止在生产代码直接调用 time.Sleep 掩盖时序问题；请改用事件通知、状态流转或可取消的 context + time.NewTimer"
+    depguard:
+      rules:
+        server-no-cross-side:
+          files:
+            - "**/server/**"
+          deny:
+            - pkg: "eucli-dw"
+              desc: "宪章红线 1：service 端禁止导入命令行模块 eucli-dw（双侧零共享代码）"
+            - pkg: "devtools"
+              desc: "产品代码禁止依赖开发工具模块 devtools；验证能力应留在 .dev-tools 内"
+            - pkg: "eucli-deep-wiki-contract-guard"
+              desc: "宪章红线 3：契约由独立 guard 模块守护，service 端禁止反向导入它"
+        cli-no-cross-side:
+          files:
+            - "**/cli/**"
+          deny:
+            - pkg: "eucli-deep-wiki-server"
+              desc: "宪章红线 1：命令行禁止导入服务端模块 eucli-deep-wiki-server（双侧零共享代码）"
+            - pkg: "devtools"
+              desc: "命令行禁止依赖开发工具模块 devtools；验证能力应留在 .dev-tools 内"
+            - pkg: "eucli-deep-wiki-contract-guard"
+              desc: "宪章红线 3：契约由独立 guard 模块守护，命令行禁止反向导入它"
+
+  exclusions:
+    rules:
+      - path: '(_test\.go$|guard[/\\]harness[/\\])'
+        linters:
+          - gocognit
+          - nestif
+          - forbidigo
+          - errcheck
+
+# 门禁不做数量截断：同一类问题必须全部暴露，避免修完一批又冒一批。
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

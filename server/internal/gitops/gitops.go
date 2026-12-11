@@ -832,14 +832,14 @@ func (c *Client) GitDirectorySize(path string) (int64, error) {
 	var total int64
 	walkErr := filepath.WalkDir(root, func(current string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return err
 		}
 		if entry.IsDir() {
 			return nil
 		}
 		info, err := entry.Info()
 		if err != nil {
-			return nil
+			return err
 		}
 		total += info.Size()
 		return nil

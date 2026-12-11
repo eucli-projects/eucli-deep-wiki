@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"flag"
-	"fmt"
 	"strings"
 )
 
@@ -64,7 +63,7 @@ func parseExitCode(err error) int {
 // setupHelp 统一子命令的帮助输出。
 func setupHelp(flags *flag.FlagSet, synopsis string) {
 	flags.Usage = func() {
-		fmt.Fprintf(flags.Output(), "用法: %s\n", synopsis)
+		printFormat(flags.Output(), "用法: %s\n", synopsis)
 		flags.PrintDefaults()
 	}
 }

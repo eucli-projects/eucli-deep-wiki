@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"strings"
 )
@@ -24,7 +23,7 @@ func runCacheClean(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() > 1 {
-		fmt.Fprintln(stderr, "用法: eucli-dw cache clean [参数] [仓库]")
+		printLine(stderr, "用法: eucli-dw cache clean [参数] [仓库]")
 		return exitUsage
 	}
 
@@ -35,7 +34,7 @@ func runCacheClean(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -54,13 +53,13 @@ func runCacheClean(args []string, stdout io.Writer, stderr io.Writer) int {
 		label = "仓库 " + repository + " 的缓存"
 	}
 	if result.Removed == 0 {
-		fmt.Fprintf(stdout, "%s 没有可清理的产物\n", label)
+		printFormat(stdout, "%s 没有可清理的产物\n", label)
 	} else {
-		fmt.Fprintf(stdout, "已清理 %s：%d 个文件，%s\n", label, result.Removed, formatBytes(result.Bytes))
+		printFormat(stdout, "已清理 %s：%d 个文件，%s\n", label, result.Removed, formatBytes(result.Bytes))
 	}
 
 	for _, skipped := range result.Skipped {
-		fmt.Fprintf(stderr, "跳过 %s：%s\n", skipped.Name, skipped.Reason)
+		printFormat(stderr, "跳过 %s：%s\n", skipped.Name, skipped.Reason)
 	}
 	return exitOK
 }

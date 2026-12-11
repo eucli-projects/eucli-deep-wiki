@@ -71,7 +71,7 @@ func Package(options Options) (Artifact, error) {
 	if err != nil {
 		return Artifact{}, fmt.Errorf("创建临时目录失败: %w", err)
 	}
-	defer os.RemoveAll(workDir)
+	defer func() { _ = os.RemoveAll(workDir) }()
 
 	binaryPath := filepath.Join(workDir, ExecutableName)
 	if err := compile(repo, binaryPath, options.LogWriter); err != nil {
@@ -173,17 +173,21 @@ func writeZip(target string, entries []bundleEntry) error {
 	if err != nil {
 		return fmt.Errorf("创建压缩包失败: %w", err)
 	}
-	defer file.Close()
 
 	writer := zip.NewWriter(file)
 	for _, entry := range entries {
 		if err := addToZip(writer, entry); err != nil {
-			writer.Close()
+			_ = writer.Close()
+			_ = file.Close()
 			return err
 		}
 	}
 	if err := writer.Close(); err != nil {
+		_ = file.Close()
 		return fmt.Errorf("写入压缩包失败: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("关闭压缩包失败: %w", err)
 	}
 	return nil
 }
@@ -193,7 +197,7 @@ func addToZip(writer *zip.Writer, entry bundleEntry) error {
 	if err != nil {
 		return fmt.Errorf("读取包内文件失败 %s: %w", entry.source, err)
 	}
-	defer source.Close()
+	defer func() { _ = source.Close() }()
 
 	header := &zip.FileHeader{Name: entry.name, Method: zip.Deflate}
 	header.SetMode(0o644)
@@ -224,7 +228,7 @@ func fileDigest(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取成品失败: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	hash := sha256.New()
 	if _, err := io.Copy(hash, file); err != nil {

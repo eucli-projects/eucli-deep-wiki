@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -48,17 +47,14 @@ func DirectorySize(path string) (int64, error) {
 	var total int64
 	walkErr := filepath.WalkDir(path, func(_ string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				return err
-			}
-			return nil
+			return err
 		}
 		if entry.IsDir() {
 			return nil
 		}
 		info, infoErr := entry.Info()
 		if infoErr != nil {
-			return nil
+			return infoErr
 		}
 		total += info.Size()
 		return nil

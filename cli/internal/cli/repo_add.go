@@ -30,18 +30,18 @@ func runRepoAdd(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	urls := collectURLs(flags.Args())
 	if len(urls) == 0 {
-		fmt.Fprintln(stderr, "用法: eucli-dw repo add [参数] <地址>...")
+		printLine(stderr, "用法: eucli-dw repo add [参数] <地址>...")
 		return exitUsage
 	}
 	level, err := parseHistory(*history)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitUsage
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -61,12 +61,12 @@ func runRepoAdd(args []string, stdout io.Writer, stderr io.Writer) int {
 	}
 
 	for _, added := range result.Added {
-		fmt.Fprintf(stdout, "已加入 %s\t%s\n", added.Name, added.URL)
+		printFormat(stdout, "已加入 %s\t%s\n", added.Name, added.URL)
 		if detail := addedDetail(added); detail != "" {
-			fmt.Fprintf(stdout, "  %s\n", detail)
+			printFormat(stdout, "  %s\n", detail)
 		}
 	}
-	fmt.Fprintf(stdout, "名单共 %d 个仓库\n", result.Repositories)
+	printFormat(stdout, "名单共 %d 个仓库\n", result.Repositories)
 	printReloadOutcome(stdout, stderr, result.Reloaded)
 	return exitOK
 }
@@ -105,18 +105,18 @@ func addedDetail(added apiclient.AddedRepository) string {
 // 事实必须说出来，否则用户会以为这就已经生效了。
 func printReloadOutcome(stdout io.Writer, stderr io.Writer, reloaded *apiclient.ReloadOutcome) {
 	if reloaded == nil {
-		fmt.Fprintln(stdout, "未通知服务立即加载，新名单在服务下一轮同步前生效")
+		printLine(stdout, "未通知服务立即加载，新名单在服务下一轮同步前生效")
 		return
 	}
 	if reloaded.Error != "" {
-		fmt.Fprintf(stderr, "提示: 名单已写入，但服务未接受重载（%s），将在下一轮同步前自动加载\n", reloaded.Error)
+		printFormat(stderr, "提示: 名单已写入，但服务未接受重载（%s），将在下一轮同步前自动加载\n", reloaded.Error)
 		return
 	}
 	if !reloaded.IndexReloaded {
-		fmt.Fprintln(stderr, "提示: 名单已写入，但服务没有重新加载名单，将在下一轮同步前自动加载")
+		printLine(stderr, "提示: 名单已写入，但服务没有重新加载名单，将在下一轮同步前自动加载")
 		return
 	}
-	fmt.Fprintf(stdout, "已立即生效: 配置=%s 索引=%s（%d 个仓库）\n",
+	printFormat(stdout, "已立即生效: 配置=%s 索引=%s（%d 个仓库）\n",
 		reloadState(reloaded.ConfigReloaded), reloadState(reloaded.IndexReloaded), reloaded.Repositories)
 }
 

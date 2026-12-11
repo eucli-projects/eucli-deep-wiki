@@ -8,7 +8,6 @@ package guard
 
 import (
 	"fmt"
-	"strings"
 
 	"eucli-deep-wiki-contract-guard/contract"
 	"eucli-deep-wiki-contract-guard/harness"
@@ -166,15 +165,6 @@ func (summary Summary) Count() (total int, passed int) {
 	return len(summary.Results), passed
 }
 
-// guardsOf 汇总全部用例的守护声明。
-func (summary Summary) guardsOf() []contract.Guardian {
-	guards := make([]contract.Guardian, 0)
-	for _, result := range summary.Results {
-		guards = append(guards, result.Check.Guards...)
-	}
-	return guards
-}
-
 // coverageCheck 是最后一块门禁：契约里有、用例里没有的事实必须变红。
 func coverageCheck(declared []contract.Guardian) Result {
 	check := Check{
@@ -188,20 +178,4 @@ func coverageCheck(declared []contract.Guardian) Result {
 		reporter.Mismatch(requirement.Side, requirement.Title, "有用例守住", "没有任何用例守住")
 	}
 	return Result{Check: check, Deviations: reporter.Deviations()}
-}
-
-// describeGuards 把一条用例守的事实压成一行，便于报告。
-func describeGuards(guards []contract.Guardian) string {
-	parts := make([]string, 0, len(guards))
-	for _, guard := range guards {
-		switch {
-		case guard.Endpoint != "":
-			parts = append(parts, fmt.Sprintf("%s@%s", guard.Endpoint, guard.Side))
-		case guard.Code != "":
-			parts = append(parts, fmt.Sprintf("%s@%s", guard.Code, guard.Side))
-		default:
-			parts = append(parts, fmt.Sprintf("%s@%s", guard.Number, guard.Side))
-		}
-	}
-	return strings.Join(parts, "、")
 }

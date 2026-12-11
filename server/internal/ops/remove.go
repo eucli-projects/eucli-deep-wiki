@@ -55,7 +55,7 @@ func (m *Manager) Remove(name string, options RemoveOptions) (RemoveResult, erro
 	existed := isDirectory(path)
 	if !options.KeepData && existed {
 		if err := os.RemoveAll(path); err != nil {
-			return RemoveResult{}, fmt.Errorf("%w: 删除 %s: %v", ErrDataRemoval, path, err)
+			return RemoveResult{}, fmt.Errorf("%w: 删除 %s: %w", ErrDataRemoval, path, err)
 		}
 	}
 

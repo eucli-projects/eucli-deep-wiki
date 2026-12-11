@@ -33,17 +33,17 @@ func runTree(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() < 1 {
-		fmt.Fprintf(stderr, "用法: %s\n", usage)
+		printFormat(stderr, "用法: %s\n", usage)
 		return exitUsage
 	}
 	if *depth < 1 {
-		fmt.Fprintln(stderr, "--depth 至少为 1")
+		printLine(stderr, "--depth 至少为 1")
 		return exitUsage
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -93,5 +93,5 @@ func noteTreeTruncated(stderr io.Writer, name string, tree apiclient.Tree, withL
 	if withLabel {
 		prefix = name + ": "
 	}
-	fmt.Fprintf(stderr, "%s（结果已截断：共 %d 项；可减小 --depth 再试一次）\n", prefix, len(tree.Entries))
+	printFormat(stderr, "%s（结果已截断：共 %d 项；可减小 --depth 再试一次）\n", prefix, len(tree.Entries))
 }

@@ -83,14 +83,14 @@ func renderSegments[T any](
 	for index, result := range batch.outcomes {
 		name := batch.name(index)
 		if result.err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", name, result.err)
+			printFormat(stderr, "%s: %v\n", name, result.err)
 			if code == exitOK {
 				code = exitCodeFor(result.err)
 			}
 			continue
 		}
 		if withLabel {
-			fmt.Fprintf(stdout, "==> %s <==\n", name)
+			printFormat(stdout, "==> %s <==\n", name)
 		}
 		render(stdout, name, result.value, withLabel)
 	}

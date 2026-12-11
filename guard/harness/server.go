@@ -79,7 +79,7 @@ func (server *Server) waitReady(within time.Duration) error {
 	for time.Now().Before(deadline) {
 		select {
 		case <-server.done:
-			return fmt.Errorf("服务端提前退出：%v\n%s", server.waitErr, server.logs.String())
+			return fmt.Errorf("服务端提前退出：%w\n%s", server.waitErr, server.logs.String())
 		default:
 		}
 

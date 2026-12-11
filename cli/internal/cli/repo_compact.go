@@ -36,7 +36,7 @@ func runRepoCompact(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -47,7 +47,7 @@ func runRepoCompact(args []string, stdout io.Writer, stderr io.Writer) int {
 		return exitCodeFor(err)
 	}
 	if len(names) == 0 && !options.asJSON {
-		fmt.Fprintln(stdout, "名单里没有仓库，无需转换")
+		printLine(stdout, "名单里没有仓库，无需转换")
 		return exitOK
 	}
 
@@ -78,13 +78,13 @@ func renderCompact(stdout io.Writer, stderr io.Writer, dryRun bool, outcomes []c
 			if code == exitOK {
 				code = exitCodeFor(outcome.err)
 			}
-			fmt.Fprintf(stderr, "%s\t失败: %s\n", outcome.name, describeFailure(outcome.err))
+			printFormat(stderr, "%s\t失败: %s\n", outcome.name, describeFailure(outcome.err))
 			continue
 		}
 
 		result := outcome.result
 		counts[result.Action]++
-		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n",
+		printFormat(stdout, "%s\t%s\t%s\t%s\n",
 			displayCompactName(result.Name, outcome.name),
 			compactActionText(result.Action),
 			compactSizeText(result),
@@ -92,7 +92,7 @@ func renderCompact(stdout io.Writer, stderr io.Writer, dryRun bool, outcomes []c
 		)
 	}
 
-	fmt.Fprintln(stdout, compactSummary(dryRun, counts, failures))
+	printLine(stdout, compactSummary(dryRun, counts, failures))
 	return code
 }
 

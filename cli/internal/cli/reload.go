@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"strings"
 
@@ -28,7 +27,7 @@ func runReload(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -57,12 +56,12 @@ func runReload(args []string, stdout io.Writer, stderr io.Writer) int {
 
 // printReloadResult 用文本描述一次重载到底生效了什么。
 func printReloadResult(stdout io.Writer, result apiclient.ReloadResult) {
-	fmt.Fprintf(stdout, "配置:     %s\n", reloadState(result.ConfigReloaded))
-	fmt.Fprintf(stdout, "索引:     %s\n", reloadState(result.IndexReloaded))
-	fmt.Fprintf(stdout, "仓库数:   %d\n", result.Repositories)
-	fmt.Fprintf(stdout, "需要重启: %s\n", restartFields(result.NeedsRestart))
+	printFormat(stdout, "配置:     %s\n", reloadState(result.ConfigReloaded))
+	printFormat(stdout, "索引:     %s\n", reloadState(result.IndexReloaded))
+	printFormat(stdout, "仓库数:   %d\n", result.Repositories)
+	printFormat(stdout, "需要重启: %s\n", restartFields(result.NeedsRestart))
 	if result.Error != "" {
-		fmt.Fprintf(stdout, "错误:     %s\n", result.Error)
+		printFormat(stdout, "错误:     %s\n", result.Error)
 	}
 }
 

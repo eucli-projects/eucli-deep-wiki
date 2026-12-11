@@ -15,12 +15,13 @@ import (
 // 期望什么、实际什么），最后单独列出「契约有但这一轮没有真实诱发」的缺口。
 func WriteReport(writer io.Writer, summary Summary) error {
 	total, passed := summary.Count()
+	output := &reportWriter{writer: writer}
 
-	fmt.Fprintln(writer, "契约守护：用真实服务端与真实命令行核对同一份契约")
-	fmt.Fprintln(writer, strings.Repeat("=", 64))
+	output.line("契约守护：用真实服务端与真实命令行核对同一份契约")
+	output.line(strings.Repeat("=", 64))
 
 	for _, family := range familiesOf(summary) {
-		fmt.Fprintf(writer, "\n[%s]\n", family)
+		output.format("\n[%s]\n", family)
 		for _, result := range summary.Results {
 			if familyOf(result.Check) != family {
 				continue
@@ -29,40 +30,65 @@ func WriteReport(writer io.Writer, summary Summary) error {
 			if !result.Passed() {
 				status = "FAIL"
 			}
-			fmt.Fprintf(writer, "  %s  %-34s %s\n", status, result.Check.ID, result.Check.Title)
+			output.format("  %s  %-34s %s\n", status, result.Check.ID, result.Check.Title)
 			for _, deviation := range result.Deviations {
-				fmt.Fprintf(writer, "        - %s\n", deviation)
+				output.format("        - %s\n", deviation)
 			}
 		}
 	}
 
-	fmt.Fprintln(writer, "\n"+strings.Repeat("-", 64))
-	fmt.Fprintf(writer, "汇总：通过 %d / 共 %d 条用例\n", passed, total)
-	fmt.Fprintf(writer, "守护的契约事实：接口 %d 个、错误标识 %d 条、数字 %d 个\n",
+	output.line("\n" + strings.Repeat("-", 64))
+	output.format("汇总：通过 %d / 共 %d 条用例\n", passed, total)
+	output.format("守护的契约事实：接口 %d 个、错误标识 %d 条、数字 %d 个\n",
 		len(contract.Endpoints), len(contract.Errors), len(contract.Numbers))
 
 	gaps := contract.DocumentedGaps()
 	if len(gaps) > 0 {
-		fmt.Fprintf(writer, "\n已说明的缺口（%d 条，未用真实路径诱发）：\n", len(gaps))
+		output.format("\n已说明的缺口（%d 条，未用真实路径诱发）：\n", len(gaps))
 		for _, gap := range gaps {
-			fmt.Fprintf(writer, "  - %s：%s\n", gap.Title, gap.Gap)
+			output.format("  - %s：%s\n", gap.Title, gap.Gap)
 		}
 	}
 
 	failures := summary.Failures()
 	if len(failures) == 0 {
-		fmt.Fprintln(writer, "\n结论：全部通过")
-		return nil
+		output.line("\n结论：全部通过")
+		return output.Err()
 	}
 
-	fmt.Fprintf(writer, "\n结论：%d 条用例不通过\n", len(failures))
+	output.format("\n结论：%d 条用例不通过\n", len(failures))
 	for _, result := range failures {
-		fmt.Fprintf(writer, "  - %s（%s）\n", result.Check.ID, result.Check.Title)
+		output.format("  - %s（%s）\n", result.Check.ID, result.Check.Title)
 		for _, deviation := range result.Deviations {
-			fmt.Fprintf(writer, "      %s\n", deviation)
+			output.format("      %s\n", deviation)
 		}
 	}
-	return nil
+	return output.Err()
+}
+
+// reportWriter 顺序写报告；首个写失败即记录，后续写入直接跳过。
+type reportWriter struct {
+	writer io.Writer
+	err    error
+}
+
+func (output *reportWriter) line(text string) {
+	if output.err != nil {
+		return
+	}
+	_, output.err = fmt.Fprintln(output.writer, text)
+}
+
+func (output *reportWriter) format(format string, args ...any) {
+	if output.err != nil {
+		return
+	}
+	_, output.err = fmt.Fprintf(output.writer, format, args...)
+}
+
+// Err 返回报告写出过程中的首个错误。
+func (output *reportWriter) Err() error {
+	return output.err
 }
 
 // familiesOf 返回这次结果里出现的类别，按契约里的展示顺序排列。
@@ -110,25 +136,26 @@ func WriteCoverage(writer io.Writer, checks []Check) error {
 		}
 	}
 
+	output := &reportWriter{writer: writer}
 	for _, family := range familiesForCoverage() {
-		fmt.Fprintf(writer, "\n[%s]\n", family.title)
+		output.format("\n[%s]\n", family.title)
 		for _, requirement := range family.requirements {
 			guards := byRequirement[requirement.Key]
 			switch {
 			case len(guards) > 0:
-				fmt.Fprintf(writer, "  %-46s %s\n", requirement.Key, strings.Join(guards, "、"))
+				output.format("  %-46s %s\n", requirement.Key, strings.Join(guards, "、"))
 				if requirement.Gap != "" {
 					// 同一事实在两侧可能一侧守住、一侧列缺口，说明照常打印。
-					fmt.Fprintf(writer, "  %-46s 另一侧已说明的缺口：%s\n", "", requirement.Gap)
+					output.format("  %-46s 另一侧已说明的缺口：%s\n", "", requirement.Gap)
 				}
 			case requirement.Gap != "":
-				fmt.Fprintf(writer, "  %-46s 已说明的缺口：%s\n", requirement.Key, requirement.Gap)
+				output.format("  %-46s 已说明的缺口：%s\n", requirement.Key, requirement.Gap)
 			default:
-				fmt.Fprintf(writer, "  %-46s 未守住（契约覆盖门禁会把它判红）\n", requirement.Key)
+				output.format("  %-46s 未守住（契约覆盖门禁会把它判红）\n", requirement.Key)
 			}
 		}
 	}
-	return nil
+	return output.Err()
 }
 
 // coverageFamily 是覆盖清单的一个分组。

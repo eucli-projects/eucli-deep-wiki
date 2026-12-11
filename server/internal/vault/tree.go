@@ -70,7 +70,7 @@ func (v *Vault) Tree(name string, options TreeOptions) (Tree, error) {
 	if err != nil {
 		return Tree{}, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	info, err := root.Stat(rel)
 	if err != nil {
@@ -151,7 +151,7 @@ func (w *treeWalker) readChildren(rel string, level int, remaining int) ([]Entry
 	if err != nil {
 		return nil, describe(err)
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 
 	items, err := w.readCandidates(dir, remaining+1)
 	if err != nil {
@@ -207,7 +207,11 @@ func (w *treeWalker) readCandidates(dir *os.File, want int) ([]os.DirEntry, erro
 	items := make([]os.DirEntry, 0, want)
 	for len(items) < want {
 		batch, err := dir.ReadDir(want - len(items))
-		if err != nil && !errors.Is(err, io.EOF) {
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				// 这一层已经读完，凑不够 want 就是凑不够。
+				break
+			}
 			return nil, describe(err)
 		}
 		for _, item := range batch {
@@ -215,10 +219,6 @@ func (w *treeWalker) readCandidates(dir *os.File, want int) ([]os.DirEntry, erro
 				continue
 			}
 			items = append(items, item)
-		}
-		if err != nil {
-			// io.EOF：这一层已经读完，凑不够 want 就是凑不够。
-			break
 		}
 	}
 	return items, nil

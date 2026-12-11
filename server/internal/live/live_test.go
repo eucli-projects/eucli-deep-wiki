@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -258,7 +259,7 @@ func TestEnsureFreshDropsRemovedRepositoryFromView(t *testing.T) {
 
 	if _, err := snapshot.Vault.Meta("fresh"); err == nil {
 		t.Fatal("移除后的仓库必须查不到")
-	} else if err != vault.ErrRepoNotFound {
+	} else if !errors.Is(err, vault.ErrRepoNotFound) {
 		t.Fatalf("Meta() error = %v, want ErrRepoNotFound", err)
 	}
 	// 数据目录保持原样：移除索引不等于删数据。

@@ -6,7 +6,6 @@
 package cli
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -83,7 +82,7 @@ const usageText = `eucli-dw —— 参考仓库的查询与管理工具
 // Run 执行一次命令行调用，返回进程退出码。
 func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usageText)
+		printText(stderr, usageText)
 		return exitUsage
 	}
 
@@ -92,7 +91,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 
 	switch command {
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, usageText)
+		printText(stdout, usageText)
 		return exitOK
 	case "get":
 		return runGet(rest, stdout, stderr)
@@ -125,8 +124,8 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 	case "config":
 		return runConfig(rest, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "未知命令: %s\n\n", command)
-		fmt.Fprint(stderr, usageText)
+		printFormat(stderr, "未知命令: %s\n\n", command)
+		printText(stderr, usageText)
 		return exitUsage
 	}
 }

@@ -53,17 +53,17 @@ func runOverview(args []string, stdout io.Writer, stderr io.Writer) int {
 		return parseExitCode(err)
 	}
 	if flags.NArg() < 1 {
-		fmt.Fprintln(stderr, "用法: eucli-dw overview [参数] <仓库>")
+		printLine(stderr, "用法: eucli-dw overview [参数] <仓库>")
 		return 2
 	}
 	if *depth < 1 {
-		fmt.Fprintln(stderr, "--depth 至少为 1")
+		printLine(stderr, "--depth 至少为 1")
 		return 2
 	}
 
 	client, err := options.client()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		printLine(stderr, err)
 		return exitFailure
 	}
 
@@ -122,39 +122,39 @@ func renderOverview(
 	sections []overviewSection,
 	files []outcome[apiclient.File],
 ) {
-	fmt.Fprintf(stdout, "%s\n", meta.Name)
+	printFormat(stdout, "%s\n", meta.Name)
 
 	history := "完整历史"
 	if meta.Shallow {
 		history = "浅克隆"
 	}
-	fmt.Fprintf(stdout, "分支 %s  提交 %s  %s  体积 %s  同步 %s\n",
+	printFormat(stdout, "分支 %s  提交 %s  %s  体积 %s  同步 %s\n",
 		branchOf(meta), revisionOf(meta), history, sizeOf(meta.GitBytes), formatTime(meta.LastSyncAt))
 
 	if markers := blockingMarkers(meta); markers != "" {
-		fmt.Fprintf(stdout, "状态 %s\n", markers)
+		printFormat(stdout, "状态 %s\n", markers)
 	}
 
-	fmt.Fprintf(stdout, "\n== 目录（%d 层，%d 项） ==\n", tree.Depth, len(tree.Entries))
+	printFormat(stdout, "\n== 目录（%d 层，%d 项） ==\n", tree.Depth, len(tree.Entries))
 	writeEntries(stdout, tree.Entries)
 	if tree.Truncated {
 		// 只有真正存在的开关才配写进提示：overview 没有 --dirs-only，
 		// 指过去只会把人带到沟里。能收窄条目的只有 --depth。
-		fmt.Fprintln(stderr, "（目录已截断，可减小 --depth 再试一次）")
+		printLine(stderr, "（目录已截断，可减小 --depth 再试一次）")
 	}
 
 	for index, section := range sections {
-		fmt.Fprintf(stdout, "\n== %s", section.path)
+		printFormat(stdout, "\n== %s", section.path)
 		if files[index].err != nil {
-			fmt.Fprintf(stdout, "（读取失败：%v） ==\n", files[index].err)
+			printFormat(stdout, "（读取失败：%v） ==\n", files[index].err)
 			continue
 		}
 
 		file := files[index].value
 		if file.LastLine < file.TotalLines {
-			fmt.Fprintf(stdout, "（前 %d 行，共 %d 行） ==\n", file.LastLine, file.TotalLines)
+			printFormat(stdout, "（前 %d 行，共 %d 行） ==\n", file.LastLine, file.TotalLines)
 		} else {
-			fmt.Fprintf(stdout, "（共 %d 行） ==\n", file.TotalLines)
+			printFormat(stdout, "（共 %d 行） ==\n", file.TotalLines)
 		}
 		writeFileContent(stdout, file)
 	}

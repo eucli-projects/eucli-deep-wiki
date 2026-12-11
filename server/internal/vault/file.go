@@ -58,13 +58,13 @@ func (v *Vault) File(name string, options FileOptions) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	handle, err := root.Open(rel)
 	if err != nil {
 		return File{}, describe(err)
 	}
-	defer handle.Close()
+	defer func() { _ = handle.Close() }()
 
 	info, err := handle.Stat()
 	if err != nil {

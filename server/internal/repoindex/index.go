@@ -143,7 +143,7 @@ func FromURL(rawURL string) (Repository, error) {
 func nameFromURL(rawURL string) (string, error) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
-		return "", fmt.Errorf("%w: %q 不是合法的地址: %v", ErrInvalidURL, rawURL, err)
+		return "", fmt.Errorf("%w: %q 不是合法的地址: %w", ErrInvalidURL, rawURL, err)
 	}
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", fmt.Errorf("%w: %q 不得带查询串或锚点", ErrInvalidURL, rawURL)
@@ -183,7 +183,7 @@ func validateRepository(repo Repository) error {
 
 	parsed, err := url.Parse(repo.URL)
 	if err != nil {
-		return fmt.Errorf("%w: %q is not a valid url: %v", ErrInvalidURL, repo.URL, err)
+		return fmt.Errorf("%w: %q is not a valid url: %w", ErrInvalidURL, repo.URL, err)
 	}
 	if parsed.Scheme != "https" || parsed.Host == "" {
 		return fmt.Errorf("%w: url %q must be an https URL", ErrInvalidURL, repo.URL)
