@@ -57,17 +57,36 @@ go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..   
 接入清单与模板见 [launch/README.md](../launch/README.md)，验证细节见
 [verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md)。
 
+## 测试数据生成器
+
+测试数据即代码：源码仓只托管生成器，不提交成品静态样本。生成器只认显式 `-out` 目录，
+必备基底、主题原子与场景预设三层同构，同参数同种子可精确复现。
+
+```powershell
+go -C .dev-tools run ./eucli-testdata list                                      # 能力清单与默认参数
+go -C .dev-tools run ./eucli-testdata generate -out <外部目录> -preset showcase -seed 20261211
+go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..      # 全生命周期 + 隔离实例验收
+```
+
+主题原子（`basic-repo`、`multi-lang-repo`、`bulk-random`、`corrupt-config`）可独立直调，
+生命周期支持全新铺底、`-append` 防重追加与 `-reset` 安全重置。详细命令与产物布局见
+[eucli-testdata](../.dev-tools/eucli-testdata/README.md)，验收内容见
+[verify-testdata](../.dev-tools/general-verification-tools/verify-testdata/README.md)。
+
 ## 动作编排（eucli-run）
 
 `eucli-run.json` 把验证拆成可单独直调的原子，并用薄封装按动作名编排：
 
 ```powershell
+eucli-run run eucli-deep-wiki verify-fast        # verify-static + atom-test-property + atom-test-devtools
 eucli-run run eucli-deep-wiki verify-static      # atom-static-lint + atom-secret-scan + atom-version-check
 eucli-run run eucli-deep-wiki verify-unit        # 全部 atom-test-* 原子
 eucli-run run eucli-deep-wiki verify-instances   # atom-inst-server
+eucli-run run eucli-deep-wiki verify-all         # verify-static + verify-unit + verify-instances + atom-inst-testdata
 ```
 
 `atom-*` 动作可单独运行；薄封装统一从 `eucli-run.json` 解析动作并按顺序调度，透传非零退出码。
+`testdata-list` 单独暴露生成器能力清单，`atom-inst-testdata` 暴露测试数据全生命周期验收。
 
 ## 零耦合独立编译校验
 
@@ -83,4 +102,4 @@ go -C tools/pack run .
 ```
 
 <!-- edm-dep: go.work @ adfb82454a0a -->
-<!-- edm-dep: eucli-run.json @ 135a79b4cde2 -->
+<!-- edm-dep: eucli-run.json @ 72534b01c951 -->

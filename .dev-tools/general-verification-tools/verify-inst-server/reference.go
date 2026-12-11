@@ -2,25 +2,13 @@ package main
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
-	"errors"
 	"fmt"
-	"math/big"
-	"net"
-	"net/http"
-	"net/http/cgi"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"devtools/common/gitserve"
 	"devtools/common/instclient"
 )
 
@@ -53,7 +41,7 @@ type referenceRepository struct {
 	// CAPath 是签发本地服务证书的 CA 文件，供服务端子进程校验。
 	CAPath string
 
-	server *http.Server
+	server *gitserve.Server
 }
 
 // startReferenceRepository 铺一份真实 Git 仓库，并在本机回环上以自签名 TLS 提供只读访问。
@@ -79,57 +67,13 @@ func startReferenceRepository(ctx context.Context, workspace *instclient.Workspa
 		return nil, fmt.Errorf("刷新仓库静态索引失败：%w", err)
 	}
 
-	issued, err := issueLocalCertificate()
+	server, err := gitserve.Start(projectRoot, bareParent)
 	if err != nil {
 		return nil, err
 	}
-	caPath := filepath.Join(projectRoot, "git-ca.pem")
-	if err := os.WriteFile(caPath, issued.caPEM, 0o644); err != nil {
-		return nil, fmt.Errorf("写入 CA 证书失败：%w", err)
-	}
-
-	gitBinary, err := exec.LookPath("git")
-	if err != nil {
-		return nil, fmt.Errorf("未找到 git：%w", err)
-	}
-	handler := &cgi.Handler{
-		Path: gitBinary,
-		Args: []string{"http-backend"},
-		Env: []string{
-			"GIT_PROJECT_ROOT=" + bareParent,
-			"GIT_HTTP_EXPORT_ALL=1",
-		},
-	}
-
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, fmt.Errorf("监听参考仓库端口失败：%w", err)
-	}
-	address, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
-		_ = listener.Close()
-		return nil, errors.New("参考仓库监听地址类型不受支持")
-	}
-
-	tlsConfig := &tls.Config{
-		Certificates: []tls.Certificate{issued.certificate},
-		MinVersion:   tls.VersionTLS12,
-	}
-	server := &http.Server{
-		Handler:           handler,
-		TLSConfig:         tlsConfig,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	go func() {
-		serveErr := server.Serve(tls.NewListener(listener, tlsConfig))
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			_, _ = fmt.Fprintf(os.Stderr, "参考仓库 HTTPS 服务退出：%v\n", serveErr)
-		}
-	}()
-
 	return &referenceRepository{
-		URL:    fmt.Sprintf("https://127.0.0.1:%d/%s.git", address.Port, referenceRepositoryName),
-		CAPath: caPath,
+		URL:    server.URL(referenceRepositoryName),
+		CAPath: server.CAFilePath(),
 		server: server,
 	}, nil
 }
@@ -195,60 +139,4 @@ func runGit(ctx context.Context, dir string, args ...string) error {
 		return fmt.Errorf("git %s 失败：%w\n%s", strings.Join(args, " "), err, strings.TrimSpace(string(output)))
 	}
 	return nil
-}
-
-// issuedCertificate 是本地服务证书与对应的 CA 证书 PEM。
-type issuedCertificate struct {
-	certificate tls.Certificate
-	caPEM       []byte
-}
-
-// issueLocalCertificate 生成只用于本次验证的 CA 与 127.0.0.1 服务证书。
-func issueLocalCertificate() (issuedCertificate, error) {
-	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return issuedCertificate{}, fmt.Errorf("生成 CA 私钥失败：%w", err)
-	}
-	now := time.Now()
-	caTemplate := &x509.Certificate{
-		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "eucli-inst verification CA"},
-		NotBefore:             now.Add(-time.Hour),
-		NotAfter:              now.Add(24 * time.Hour),
-		IsCA:                  true,
-		BasicConstraintsValid: true,
-		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
-	}
-	caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, &caKey.PublicKey, caKey)
-	if err != nil {
-		return issuedCertificate{}, fmt.Errorf("签发 CA 证书失败：%w", err)
-	}
-	caCertificate, err := x509.ParseCertificate(caDER)
-	if err != nil {
-		return issuedCertificate{}, fmt.Errorf("解析 CA 证书失败：%w", err)
-	}
-
-	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return issuedCertificate{}, fmt.Errorf("生成服务私钥失败：%w", err)
-	}
-	leafTemplate := &x509.Certificate{
-		SerialNumber: big.NewInt(2),
-		Subject:      pkix.Name{CommonName: "127.0.0.1"},
-		NotBefore:    now.Add(-time.Hour),
-		NotAfter:     now.Add(24 * time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		DNSNames:     []string{"localhost"},
-		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
-	}
-	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, caCertificate, &leafKey.PublicKey, caKey)
-	if err != nil {
-		return issuedCertificate{}, fmt.Errorf("签发服务证书失败：%w", err)
-	}
-
-	return issuedCertificate{
-		certificate: tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: leafKey},
-		caPEM:       pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}),
-	}, nil
 }

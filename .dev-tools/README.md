@@ -8,10 +8,12 @@
 
 | 内容 | 干嘛的 | 什么时候必读 |
 | --- | --- | --- |
-| [general-verification-tools](general-verification-tools/README.md) | 长期验证原子：多模块静态检查、静态密钥扫描与隔离实例端到端验收 | 运行静态门禁、提交前自检或新增验证原子时 |
+| [general-verification-tools](general-verification-tools/README.md) | 长期验证原子：多模块静态检查、静态密钥扫描、隔离实例端到端验收与测试数据全生命周期验收 | 运行静态门禁、提交前自检或新增验证原子时 |
+| [eucli-testdata](eucli-testdata/README.md) | 外部目录测试数据生成器：必备基底 + 主题原子 + 场景预设，固定种子确定复现 | 为实例验收、人工/AI 排障或规模演练准备数据时 |
 | [common/instclient](common/instclient/instclient.go) | 复用包：`eucli-inst` 调用与租约 `up`/`down`/`run`/`ls`、临时编译产物管理、仓库工作区零污染比对 | 新增依赖隔离实例的验证原子时 |
+| [common/gitserve](common/gitserve/gitserve.go) | 复用包：本机回环上以自签名 TLS 提供只读 Git smart HTTP，供服务端做远端地址 | 需要给验证实例提供本地参考仓库时 |
 | `adapter.toml`（契约 4） | 供 `eucli-cf` 在开分支时读取，按模板 `launch/launch.example.json` 渲染生成当前分支专用的 `launch/launch.local.json`（不进 Git） | 调整开分支自动生成规则时 |
-| `run-actions.ps1` | 按动作名顺序调度 `eucli-run.json` 中登记的命令并透传非零退出码 | 维护 `verify-static` / `verify-unit` / `verify-instances` 薄封装时 |
+| `run-actions.ps1` | 按动作名顺序调度 `eucli-run.json` 中登记的命令并透传非零退出码 | 维护 `verify-static` / `verify-unit` / `verify-instances` / `verify-fast` / `verify-all` 薄封装时 |
 
 `adapter.toml` 的配置项语义见 [launch/README.md](../launch/README.md)。
 
