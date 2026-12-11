@@ -207,18 +207,18 @@ func (w *treeWalker) readCandidates(dir *os.File, want int) ([]os.DirEntry, erro
 	items := make([]os.DirEntry, 0, want)
 	for len(items) < want {
 		batch, err := dir.ReadDir(want - len(items))
+		for _, item := range batch {
+			if w.exclude.Skips(item.Name(), item.IsDir()) {
+				continue
+			}
+			items = append(items, item)
+		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				// 这一层已经读完，凑不够 want 就是凑不够。
 				break
 			}
 			return nil, describe(err)
-		}
-		for _, item := range batch {
-			if w.exclude.Skips(item.Name(), item.IsDir()) {
-				continue
-			}
-			items = append(items, item)
 		}
 	}
 	return items, nil
