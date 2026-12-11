@@ -25,4 +25,15 @@
 - 命令行 `-http-address` 仍保留最高优先级（仅对当次运行生效）。
 - 正式发版打包（`tools/pack`）只包含编译后的可执行文件与打包配置，绝不包含 `launch.local.json`。
 
+## 隔离实例接入（eucli-inst）
+
+- `eucli-inst.toml`：交给本机 `eucli-inst` 的声明式接入清单。声明 `api` 端口与
+  `data`/`temp`/`logs`/`evidence` 隔离目录，托管单个服务端进程，就绪条件是日志命中
+  `is ready`；`[protect]` 要求 `data` 与 Git 工作区在运行前后保持不变。
+- `eucli-inst-config.tpl.json`：渲染进租约根目录的服务端配置模板。数据根写相对名字
+  `data`，按配置文件所在目录解析到租约数据目录，因此模板本身不含任何绝对路径。
+- 调用方通过 `--var server_exe=<编译产物>` 与 `--var git_ca=<本地 CA>` 注入运行期事实；
+  `GIT_SSL_CAINFO` 与环境变量只在受托管进程内生效。
+- 用法示例见 [verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md)。
+
 <!-- edm-dep: launch/launch.example.json @ bfd8ee8e79f4 -->

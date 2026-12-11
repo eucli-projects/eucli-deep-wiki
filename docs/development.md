@@ -26,13 +26,26 @@ go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..   
 
 两个原子均可单独直调，详细参数与输出约定见各自 README。
 
+## 隔离实例端到端验证
+
+真实服务端交给本机 `eucli-inst` 托管，真实命令行只经网络访问；编译产物、参考仓库与
+连接配置全部落在系统临时目录，结束后停机并核对端口、租约与仓库工作区。
+
+```powershell
+go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..   # 隔离实例冷启动、鉴权、业务全链路与零污染
+```
+
+接入清单与模板见 [launch/README.md](../launch/README.md)，验证细节见
+[verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md)。
+
 ## 动作编排（eucli-run）
 
 `eucli-run.json` 把验证拆成可单独直调的原子，并用薄封装按动作名编排：
 
 ```powershell
-eucli-run run eucli-deep-wiki verify-static   # atom-static-lint + atom-secret-scan + atom-version-check
-eucli-run run eucli-deep-wiki verify-unit     # 全部 atom-test-* 原子
+eucli-run run eucli-deep-wiki verify-static      # atom-static-lint + atom-secret-scan + atom-version-check
+eucli-run run eucli-deep-wiki verify-unit        # 全部 atom-test-* 原子
+eucli-run run eucli-deep-wiki verify-instances   # atom-inst-server
 ```
 
 `atom-*` 动作可单独运行；薄封装统一从 `eucli-run.json` 解析动作并按顺序调度，透传非零退出码。

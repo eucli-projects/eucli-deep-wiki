@@ -1,0 +1,39 @@
+# eucli-inst 声明式接入清单：验证原子 verify-inst-server 经 --var 注入真实
+# 可执行文件与本地参考 Git 服务的 CA 证书后，由 eucli-inst 托管一个隔离服务端。
+version = 1
+app = "eucli-deep-wiki"
+
+[resources]
+ports = ["api"]
+dirs = ["data", "temp", "logs", "evidence"]
+
+[env]
+# 参考仓库只经由本机自签名 TLS 提供，服务端子进程凭调用方注入的 CA 完成校验。
+GIT_SSL_CAINFO = "{{var.git_ca}}"
+# 宿主可能配置了全局代理；本次验证的版本管理命令一律直连本机回环。
+GIT_CONFIG_COUNT = "2"
+GIT_CONFIG_KEY_0 = "http.proxy"
+GIT_CONFIG_VALUE_0 = ""
+GIT_CONFIG_KEY_1 = "https.proxy"
+GIT_CONFIG_VALUE_1 = ""
+NO_PROXY = "127.0.0.1,localhost"
+no_proxy = "127.0.0.1,localhost"
+# 版本管理命令绝不等待交互输入。
+GIT_TERMINAL_PROMPT = "0"
+
+[protect]
+paths = ["data"]
+git_clean = true
+
+[[render]]
+template = "launch/eucli-inst-config.tpl.json"
+target = "{{dir.root}}/config.json"
+
+[[process]]
+name = "api"
+cmd = [
+  "{{var.server_exe}}",
+  "-config", "{{dir.root}}/config.json",
+  "-http-address", "127.0.0.1:{{port.api}}",
+]
+ready = { log_regex = "is ready", timeout_ms = 60000 }

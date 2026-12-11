@@ -15,6 +15,7 @@
     "guard-test": "go -C guard test ./...",
     "atom-static-lint": "go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..",
     "atom-secret-scan": "go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..",
+    "atom-inst-server": "go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..",
     "atom-version-check": "go -C tools/version run .",
     "atom-test-server": "go -C server test ./...",
     "atom-test-cli": "go -C cli test ./...",
@@ -22,6 +23,7 @@
     "atom-test-tools": "go -C tools/pack test ./... && go -C tools/version test ./...",
     "atom-test-devtools": "go -C .dev-tools test ./...",
     "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
-    "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-guard atom-test-tools atom-test-devtools"
+    "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-guard atom-test-tools atom-test-devtools",
+    "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-inst-server"
   }
 }
