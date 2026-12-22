@@ -140,12 +140,16 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
+          set -euo pipefail
+          VERSION=$(python3 -c 'import json; print(json.load(open("server/internal/release/release.json"))["version"].strip())')
           mkdir -p dist/${{ matrix.platform }}
           go -C server build -trimpath -ldflags="-s -w" -o "../dist/${{ matrix.platform }}/eucli-deep-wiki-server${{ matrix.ext }}" ./cmd/eucli-deep-wiki-server
-          go -C cli build -trimpath -ldflags="-s -w" -o "../dist/${{ matrix.platform }}/eucli-dw${{ matrix.ext }}" ./cmd/eucli-dw
+          go -C cli build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X eucli-dw/internal/cli.buildVersion=${VERSION}" -o "../dist/${{ matrix.platform }}/eucli-dw${{ matrix.ext }}" ./cmd/eucli-dw
           ls -lh dist/${{ matrix.platform }}/
           if [[ "${{ matrix.platform }}" == "linux-x86_64" ]]; then
-            ./dist/linux-x86_64/eucli-dw --version || ./dist/linux-x86_64/eucli-dw version || true
+            OUT=$(./dist/linux-x86_64/eucli-dw version)
+            echo "$OUT"
+            echo "$OUT" | grep -Fq "eucli-dw ${VERSION}"
           fi
 
       - name: Upload server and CLI artifacts

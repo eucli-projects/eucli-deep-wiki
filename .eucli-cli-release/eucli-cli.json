@@ -1,0 +1,16 @@
+{
+  "id": "eucli-dw",
+  "name": "eucli-dw",
+  "description": "Command-line query and management client for eucli-deep-wiki",
+  "versionSource": "server/internal/release/release.json",
+  "package": {
+    "windowsExecutable": "eucli-dw.exe",
+    "linuxExecutable": "eucli-dw",
+    "include": [
+      "cli/README.md"
+    ]
+  },
+  "verify": {
+    "versionArgs": ["version"]
+  }
+}
