@@ -88,6 +88,18 @@ eucli-run run eucli-deep-wiki verify-all         # verify-static + verify-unit +
 `atom-*` 动作可单独运行；薄封装统一从 `eucli-run.json` 解析动作并按顺序调度，透传非零退出码。
 `testdata-list` 单独暴露生成器能力清单，`atom-inst-testdata` 暴露测试数据全生命周期验收。
 
+在 Linux / macOS 下可直接通过配套 Bash 入口调度同样的原子与薄封装动作：
+
+```bash
+./.dev-tools/run-actions.sh --list
+./.dev-tools/run-actions.sh verify-static
+./.dev-tools/run-actions.sh verify-unit
+```
+
+## 双平台云端 CI
+
+仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 在 `ubuntu-latest` 与 `windows-latest` 上运行相同的静态检查、密钥扫描、版本校验、全量单元/属性/契约测试与工具测试，并交叉构建 `windows-x86_64`、`linux-x86_64`、`linux-aarch64` 三平台的 `eucli-deep-wiki-server` 与 `eucli-dw` 二进制产物。
+
 ## 零耦合独立编译校验
 
 ```powershell

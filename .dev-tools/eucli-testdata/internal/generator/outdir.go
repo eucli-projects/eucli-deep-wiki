@@ -93,7 +93,9 @@ func systemDirectories() []string {
 			os.Getenv("ProgramData"),
 		}
 	} else {
-		candidates = []string{"/", "/etc", "/usr", "/bin", "/sbin", "/boot", "/dev", "/proc", "/sys"}
+		// 根目录 "/" 本身由 rejectProtectedPath 的 volumeRoot 规则拒绝；
+		// 不能放入 systemDirectories，否则 "/" 下所有合法路径（含 /tmp）都会被误判为落入系统目录。
+		candidates = []string{"/etc", "/usr", "/bin", "/sbin", "/boot", "/dev", "/proc", "/sys"}
 	}
 
 	seen := make(map[string]struct{}, len(candidates))

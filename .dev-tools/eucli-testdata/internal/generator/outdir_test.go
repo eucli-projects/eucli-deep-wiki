@@ -61,16 +61,21 @@ func TestInsideSourceTree(t *testing.T) {
 }
 
 func TestResolveOutDirAllowsExternal(t *testing.T) {
-	target := filepath.Join(t.TempDir(), "generated")
+	base := t.TempDir()
+	target := filepath.Join(base, "generated")
 	resolved, err := resolveOutDir(target)
 	if err != nil {
 		t.Fatalf("resolveOutDir() error = %v", err)
 	}
-	absolute, err := filepath.Abs(target)
+	expectedBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatalf("解析临时目录真实路径失败：%v", err)
+	}
+	expected, err := filepath.Abs(filepath.Join(expectedBase, "generated"))
 	if err != nil {
 		t.Fatalf("解析期望路径失败：%v", err)
 	}
-	if !strings.EqualFold(filepath.Clean(resolved), filepath.Clean(absolute)) {
-		t.Fatalf("resolveOutDir() = %q，期望 %q", resolved, absolute)
+	if !strings.EqualFold(filepath.Clean(resolved), filepath.Clean(expected)) {
+		t.Fatalf("resolveOutDir() = %q，期望 %q", resolved, expected)
 	}
 }

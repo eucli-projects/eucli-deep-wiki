@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'chore/**'
+  pull_request:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: '**/go.sum'
+
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+          install-only: true
+
+      - name: Install gitleaks (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/gitleaks"
+          mkdir -p "$dest"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$dest" gitleaks
+          chmod +x "$dest/gitleaks"
+          echo "$dest" >> "$GITHUB_PATH"
+          "$dest/gitleaks" version
+
+      - name: Install gitleaks (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dest = Join-Path $env:RUNNER_TEMP "gitleaks"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $zip = Join-Path $env:RUNNER_TEMP "gitleaks.zip"
+          Invoke-WebRequest -Uri "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+          & (Join-Path $dest "gitleaks.exe") version
+
+      - name: Static checks (lint, vet, GOWORK=off build, secret scan, version)
+        shell: bash
+        run: |
+          set -euo pipefail
+          go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..
+          go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..
+          go -C tools/version run .
+
+      - name: Unit, property, contract guard, and devtools tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          go -C server test ./...
+          go -C cli test ./...
+          go -C server test -count=1 -run '^(TestProperty|Fuzz)' ./...
+          go -C cli test -count=1 -run '^(TestProperty|Fuzz)' ./...
+          go -C guard test ./...
+          go -C tools/pack test ./...
+          go -C tools/version test ./...
+          go -C .dev-tools test ./...
+
+  build-binaries:
+    name: Build (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            goos: windows
+            goarch: amd64
+            ext: .exe
+          - platform: linux-x86_64
+            goos: linux
+            goarch: amd64
+            ext: ''
+          - platform: linux-aarch64
+            goos: linux
+            goarch: arm64
+            ext: ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: '**/go.sum'
+
+      - name: Build server and CLI independently (GOWORK=off, ${{ matrix.platform }})
+        env:
+          GOWORK: 'off'
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p dist/${{ matrix.platform }}
+          go -C server build -trimpath -ldflags="-s -w" -o "../dist/${{ matrix.platform }}/eucli-deep-wiki-server${{ matrix.ext }}" ./cmd/eucli-deep-wiki-server
+          go -C cli build -trimpath -ldflags="-s -w" -o "../dist/${{ matrix.platform }}/eucli-dw${{ matrix.ext }}" ./cmd/eucli-dw
+          ls -lh dist/${{ matrix.platform }}/
+          if [[ "${{ matrix.platform }}" == "linux-x86_64" ]]; then
+            ./dist/linux-x86_64/eucli-dw --version || ./dist/linux-x86_64/eucli-dw version || true
+          fi
+
+      - name: Upload server and CLI artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: eucli-deep-wiki-${{ matrix.platform }}
+          path: dist/${{ matrix.platform }}/*
+          if-no-files-found: error
+          retention-days: 14

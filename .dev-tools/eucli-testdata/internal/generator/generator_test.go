@@ -298,7 +298,7 @@ func TestMultiLangRepositoryContract(t *testing.T) {
 	runGenerate(t, Request{OutDir: target, Topics: []string{testdataspec.TopicMultiLangRepo}, Seed: testSeed, Count: testdataspec.DefaultCount})
 	repositoryDir := filepath.Join(target, testdataspec.TopicMultiLangRepo)
 
-	tree := gitOutput(t, repositoryDir, "ls-tree", "-r", "--name-only", "HEAD")
+	tree := gitOutput(t, repositoryDir, "-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", "HEAD")
 	for _, relative := range []string{
 		testdataspec.MultiLangReadmePath,
 		testdataspec.MultiLangChinesePath,
