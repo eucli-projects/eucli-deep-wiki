@@ -29,6 +29,8 @@
     "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
     "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-property atom-test-guard atom-test-tools atom-test-devtools",
     "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-inst-server",
-    "verify-all": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static verify-unit verify-instances atom-inst-testdata"
+    "verify-all": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static verify-unit verify-instances atom-inst-testdata",
+    "ci-status": "gh run list --limit 5",
+    "ci-watch": "gh run watch --interval 30 --exit-status"
   }
 }
