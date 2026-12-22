@@ -95,6 +95,14 @@ jobs:
           go -C tools/version test ./...
           go -C .dev-tools test ./...
 
+      - name: Real-instance isolation and end-to-end verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          go -C .dev-tools run ./general-verification-tools/verify-isolation -root ..
+          go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..
+          go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..
+
   build-binaries:
     name: Build (${{ matrix.platform }})
     runs-on: ubuntu-latest

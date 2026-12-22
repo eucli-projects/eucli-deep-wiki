@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"eucli-deep-wiki-server/internal/gitops"
+	"eucli-deep-wiki-server/internal/launchconfig"
 	"eucli-deep-wiki-server/internal/live"
 	"eucli-deep-wiki-server/internal/release"
 	"eucli-deep-wiki-server/internal/runner"
@@ -49,6 +50,8 @@ func TestParseAcceptsOverrides(t *testing.T) {
 	settings, _, finished := parse([]string{
 		"--config", "/etc/eucli/config.json",
 		"--http-address", "0.0.0.0:9997",
+		"--data-dir", "/tmp/eucli-dw-data",
+		"--instance", "dev-alpha",
 		"--once",
 	}, &bytes.Buffer{})
 	if finished {
@@ -60,8 +63,81 @@ func TestParseAcceptsOverrides(t *testing.T) {
 	if settings.httpAddress != "0.0.0.0:9997" {
 		t.Fatalf("httpAddress = %q", settings.httpAddress)
 	}
+	if settings.dataDir != "/tmp/eucli-dw-data" {
+		t.Fatalf("dataDir = %q", settings.dataDir)
+	}
+	if settings.instance != "dev-alpha" {
+		t.Fatalf("instance = %q", settings.instance)
+	}
 	if !settings.once {
 		t.Fatal("once 应为 true")
+	}
+}
+
+func TestResolveRuntimeOverridesPrecedence(t *testing.T) {
+	t.Parallel()
+
+	flagDir := filepath.Join(t.TempDir(), "flag-data")
+	envDir := filepath.Join(t.TempDir(), "env-data")
+	launchDir := filepath.Join(t.TempDir(), "launch-data")
+
+	baseLaunch := launchconfig.Config{Instance: "from-launch", DataDir: launchDir}
+	envMap := map[string]string{
+		EnvInstance:    "from-env",
+		EnvDataDir:     envDir,
+		EnvHTTPAddress: "127.0.0.1:0",
+	}
+	getenv := func(key string) string { return envMap[key] }
+
+	t.Run("命令行参数优先于环境变量与启动配置", func(t *testing.T) {
+		inst, dir, addr, err := resolveRuntimeOverrides(options{
+			instance:    "from-flag",
+			dataDir:     flagDir,
+			httpAddress: "127.0.0.1:18888",
+		}, baseLaunch, getenv)
+		if err != nil {
+			t.Fatalf("resolveRuntimeOverrides() error = %v", err)
+		}
+		if inst != "from-flag" || dir != flagDir || addr != "127.0.0.1:18888" {
+			t.Fatalf("got (%q, %q, %q)", inst, dir, addr)
+		}
+	})
+
+	t.Run("环境变量优先于启动配置", func(t *testing.T) {
+		inst, dir, addr, err := resolveRuntimeOverrides(options{}, baseLaunch, getenv)
+		if err != nil {
+			t.Fatalf("resolveRuntimeOverrides() error = %v", err)
+		}
+		if inst != "from-env" || dir != envDir || addr != "127.0.0.1:0" {
+			t.Fatalf("got (%q, %q, %q)", inst, dir, addr)
+		}
+	})
+
+	t.Run("相对路径 dataDir 与非法 instance 被拒绝", func(t *testing.T) {
+		if _, _, _, err := resolveRuntimeOverrides(options{dataDir: "relative/dir"}, launchconfig.Config{}, func(string) string { return "" }); err == nil {
+			t.Fatal("相对路径 dataDir 应被拒绝")
+		}
+		if _, _, _, err := resolveRuntimeOverrides(options{instance: "../bad"}, launchconfig.Config{}, func(string) string { return "" }); err == nil {
+			t.Fatal("非法 instance 应被拒绝")
+		}
+	})
+}
+
+func TestMainDataDirOverrideIsolatesRuntimeFiles(t *testing.T) {
+	configDir := t.TempDir()
+	defaultData := filepath.Join(configDir, "default-data")
+	overrideData := filepath.Join(t.TempDir(), "override-data")
+	configPath := writeConfigIn(t, defaultData)
+
+	code := Main([]string{"--config", configPath, "--data-dir", overrideData, "--instance", "iso-test", "--once"}, &bytes.Buffer{}, &bytes.Buffer{})
+	if code != 0 {
+		t.Fatalf("code = %d, want 0", code)
+	}
+	if _, err := os.Stat(serviceprofile.Path(overrideData)); err != nil {
+		t.Fatalf("覆盖数据目录未生成服务画像: %v", err)
+	}
+	if _, err := os.Stat(serviceprofile.Path(defaultData)); !os.IsNotExist(err) {
+		t.Fatalf("默认数据目录不应被写入: err=%v", err)
 	}
 }
 

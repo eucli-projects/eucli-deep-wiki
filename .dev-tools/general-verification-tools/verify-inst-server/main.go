@@ -1,7 +1,7 @@
 // Command verify-inst-server 是隔离实例端到端验证原子：
 // 在系统临时目录里用 GOWORK=off 分别编译真实的两侧程序，铺一份本地参考 Git 仓库，
-// 交由本机 eucli-inst 托管隔离服务端，再用真实命令行完成纯网络黑盒验收，
-// 最后停机并核对端口、租约与仓库工作区。
+// 直接通过仓内自隔离能力启动真实服务端，再用真实命令行完成纯网络黑盒验收，
+// 最后停机并核对端口、零越界、受保护数据目录与仓库工作区。
 package main
 
 import (
@@ -10,11 +10,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"devtools/common/instclient"
+	"devtools/common/localinst"
 )
 
 func main() {
@@ -28,7 +27,6 @@ func run(ctx context.Context, args []string) (err error) {
 	flags := flag.NewFlagSet("verify-inst-server", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	rootValue := flags.String("root", ".", "仓库根目录")
-	instBinValue := flags.String("inst-bin", "", "eucli-inst 可执行文件；留空时依次回退到 EUCLI_INST_BIN 环境变量与 PATH 查找")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -40,16 +38,8 @@ func run(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	instBinary, err := resolveInstBinary(*instBinValue, os.Getenv, exec.LookPath)
-	if err != nil {
-		return err
-	}
-	inst, err := instclient.New(instBinary)
-	if err != nil {
-		return err
-	}
 
-	workspace, err := instclient.NewWorkspace("eucli-verify-inst-server-")
+	workspace, err := localinst.NewWorkspace("eucli-verify-inst-server-")
 	if err != nil {
 		return err
 	}
@@ -63,21 +53,17 @@ func run(ctx context.Context, args []string) (err error) {
 		}
 	}()
 
-	verification := &verifier{root: root, workspace: workspace, inst: inst}
+	verification := &verifier{root: root, workspace: workspace}
 	return verification.Run(ctx)
 }
 
-// requiredRepositoryFiles 是一次验证跑起来所依赖的仓库事实。
 var requiredRepositoryFiles = []string{
 	"fw-app.json",
 	"go.work",
-	"launch/eucli-inst.toml",
-	"launch/eucli-inst-config.tpl.json",
 	filepath.Join("server", "go.mod"),
 	filepath.Join("cli", "go.mod"),
 }
 
-// resolveRepositoryRoot 规范化仓库根目录，并确认验证需要的文件齐备。
 func resolveRepositoryRoot(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
@@ -98,19 +84,4 @@ func resolveRepositoryRoot(value string) (string, error) {
 		}
 	}
 	return root, nil
-}
-
-// resolveInstBinary 按「命令行参数 > 环境变量 EUCLI_INST_BIN > PATH 查找」的顺序确定可执行文件。
-func resolveInstBinary(flagValue string, getenv func(string) string, lookPath func(string) (string, error)) (string, error) {
-	if trimmed := strings.TrimSpace(flagValue); trimmed != "" {
-		return trimmed, nil
-	}
-	if trimmed := strings.TrimSpace(getenv("EUCLI_INST_BIN")); trimmed != "" {
-		return trimmed, nil
-	}
-	path, err := lookPath("eucli-inst")
-	if err != nil {
-		return "", errors.New("未找到 eucli-inst：请通过 -inst-bin 参数、EUCLI_INST_BIN 环境变量或将其加入 PATH 提供")
-	}
-	return path, nil
 }

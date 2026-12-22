@@ -19,21 +19,23 @@
 
 三项都可省略；整个文件不存在时，服务按默认方式启动，且绝不改动已有的 `service-profile.json`。
 
-## 生效路径
+## 生效路径与参数优先级
 
-- 服务端启动时只读可执行文件旁边的 `launch.local.json`，与从哪个工作目录启动无关。
-- 命令行 `-http-address` 仍保留最高优先级（仅对当次运行生效）。
+- 服务端运行期隔离参数严格按以下优先级生效：**命令行参数 > 环境变量 > 程序本体旁 `launch.local.json` > 配置文件 / 默认值**。
+  - `-data-dir` / `EUCLI_DW_DATA_DIR`：覆盖数据根目录（必须是绝对路径），所有画像、仓库、索引、缓存与同步状态全部收口于此，不污染源码树或宿主机默认用户目录。
+  - `-instance` / `EUCLI_DW_INSTANCE`：覆盖实例标识，记录在启动日志（`launch instance: <name>`）中便于多开区分。
+  - `-http-address` / `EUCLI_DW_HTTP_ADDRESS`：覆盖当次监听地址（不写回 `service-profile.json`），支持 `127.0.0.1:0` 由操作系统原子分配空闲端口并在 `is ready` 日志行输出实际监听地址。
 - 正式发版打包（`tools/pack`）只包含编译后的可执行文件与打包配置，绝不包含 `launch.local.json`。
 
-## 隔离实例接入（eucli-inst）
+## 多实例自隔离与自动化自检
 
-- `eucli-inst.toml`：交给本机 `eucli-inst` 的声明式接入清单。声明 `api` 端口与
-  `data`/`temp`/`logs`/`evidence` 隔离目录，托管单个服务端进程，就绪条件是日志命中
-  `is ready`；`[protect]` 要求 `data` 与 Git 工作区在运行前后保持不变。
-- `eucli-inst-config.tpl.json`：渲染进租约根目录的服务端配置模板。数据根写相对名字
-  `data`，按配置文件所在目录解析到租约数据目录，因此模板本身不含任何绝对路径。
-- 调用方通过 `--var server_exe=<编译产物>` 与 `--var git_ca=<本地 CA>` 注入运行期事实；
-  `GIT_SSL_CAINFO` 与环境变量只在受托管进程内生效。
-- 用法示例见 [verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md)。
+本仓库不依赖外部租约中控，手动调试或 AI 排障时直接传参即可同机并行拉起任意多份完全隔离的服务端：
+
+```bash
+./eucli-deep-wiki-server -config configs/config.json -data-dir /tmp/dw-a -instance dev-a -http-address 127.0.0.1:0
+./eucli-deep-wiki-server -config configs/config.json -data-dir /tmp/dw-b -instance dev-b -http-address 127.0.0.1:0
+```
+
+隔离完整性由仓内自检器 [verify-isolation](../.dev-tools/general-verification-tools/verify-isolation/README.md) 与端到端验收 [verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md) 持续把关（本机与云端双平台 CI 均自动执行）。
 
 <!-- edm-dep: launch/launch.example.json @ bfd8ee8e79f4 -->

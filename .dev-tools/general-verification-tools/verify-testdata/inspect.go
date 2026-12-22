@@ -130,7 +130,7 @@ func inspectRepository(dir string, wantPaths []string) error {
 	if commits != "2" {
 		return fmt.Errorf("仓库 %s 提交数 = %q，期望 2", dir, commits)
 	}
-	tree, err := gitFact(dir, "ls-tree", "-r", "--name-only", "HEAD")
+	tree, err := gitFact(dir, "-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", "HEAD")
 	if err != nil {
 		return err
 	}

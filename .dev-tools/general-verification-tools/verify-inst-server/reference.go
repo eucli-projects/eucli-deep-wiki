@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"devtools/common/gitserve"
-	"devtools/common/instclient"
+	"devtools/common/localinst"
 )
 
 // 参考仓库的固定事实：内容里带一个独一无二的关键字，供检索与读取断言。
@@ -45,7 +45,7 @@ type referenceRepository struct {
 }
 
 // startReferenceRepository 铺一份真实 Git 仓库，并在本机回环上以自签名 TLS 提供只读访问。
-func startReferenceRepository(ctx context.Context, workspace *instclient.Workspace) (*referenceRepository, error) {
+func startReferenceRepository(ctx context.Context, workspace *localinst.Workspace) (*referenceRepository, error) {
 	projectRoot := workspace.Path("git")
 	sourceDir := filepath.Join(projectRoot, "source")
 	if err := writeReferenceFiles(sourceDir); err != nil {

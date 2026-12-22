@@ -129,9 +129,12 @@ func stripBOM(data []byte) []byte {
 	return bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 }
 
-// SetHTTPAddress 用命令行参数覆盖监听地址，并复用同一套校验。
+// SetHTTPAddress 用命令行或运行期参数覆盖监听地址。
+//
+// 与配置文件不同，运行期覆盖允许端口为 0（如 127.0.0.1:0 / :0），交由操作系统
+// 原子分配空闲端口，避免多实例并行启动时的端口竞态；配置文件与服务画像仍要求 1..=65535。
 func (c *Config) SetHTTPAddress(address string) error {
-	if err := validateHTTPAddress(address); err != nil {
+	if err := validateListenAddress(address); err != nil {
 		return err
 	}
 	c.HTTPAddress = address
@@ -352,6 +355,30 @@ func validateHTTPAddress(address string) error {
 
 	_, err := httpAddressPortNumber(address)
 	return err
+}
+
+func validateListenAddress(address string) error {
+	if strings.TrimSpace(address) == "" {
+		return errors.New("httpAddress is required")
+	}
+	if strings.TrimSpace(address) != address {
+		return errors.New("httpAddress must not have surrounding whitespace")
+	}
+	port, err := httpAddressPort(address)
+	if err != nil {
+		return err
+	}
+	number, err := strconv.Atoi(port)
+	if err != nil {
+		return fmt.Errorf("httpAddress port must be a number: %w", err)
+	}
+	if number == 0 {
+		return nil
+	}
+	if err := ValidatePort(number); err != nil {
+		return fmt.Errorf("httpAddress: %w", err)
+	}
+	return nil
 }
 
 // httpAddressPortNumber 取出监听地址里的端口号。
