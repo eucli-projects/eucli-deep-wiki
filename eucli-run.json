@@ -29,8 +29,10 @@
     "verify-fast": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static atom-test-property atom-test-devtools",
     "verify-static": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-static-lint atom-secret-scan atom-version-check",
     "verify-unit": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-test-server atom-test-cli atom-test-property atom-test-guard atom-test-tools atom-test-devtools",
-    "verify-instances": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-verify-isolation atom-inst-server",
-    "verify-all": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static verify-unit verify-instances atom-inst-testdata",
+    "verify-instances": "go -C .dev-tools run ./ci-route -root .. -action verify-instances -local-action verify-instances-local",
+    "verify-instances-local": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 atom-verify-isolation atom-inst-server atom-inst-testdata",
+    "verify-all": "go -C .dev-tools run ./ci-route -root .. -action verify-all -local-action verify-all-local",
+    "verify-all-local": "pwsh -NoProfile -NonInteractive -File .dev-tools/run-actions.ps1 verify-static verify-unit verify-instances-local",
     "ci-status": "gh run list --limit 5",
     "ci-watch": "gh run watch --interval 30 --exit-status"
   }
