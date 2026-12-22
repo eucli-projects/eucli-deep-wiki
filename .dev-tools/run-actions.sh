@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Linux/macOS 统一动作调度器（对应 .dev-tools/run-actions.ps1）：
-# 按 eucli-run.json 中登记的动作名顺序执行，透传第一个非零退出码。
+# 直接以 eucli-run.json 为单一事实源，递归展开组合动作并按顺序执行，透传第一个非零退出码。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,49 +22,32 @@ for k in (m.get("actions") or {}):
   exit 0
 fi
 
-run_action() {
-  local name="$1"
-  case "$name" in
-    verify-static)
-      for sub in atom-static-lint atom-secret-scan atom-version-check; do
-        run_action "$sub"
-      done
-      ;;
-    verify-unit)
-      for sub in atom-test-server atom-test-cli atom-test-property atom-test-guard atom-test-tools atom-test-devtools; do
-        run_action "$sub"
-      done
-      ;;
-    verify-fast)
-      for sub in verify-static atom-test-property atom-test-devtools; do
-        run_action "$sub"
-      done
-      ;;
-    verify-instances)
-      run_action atom-inst-server
-      ;;
-    verify-all)
-      for sub in verify-static verify-unit verify-instances atom-inst-testdata; do
-        run_action "$sub"
-      done
-      ;;
-    *)
-      local cmd
-      cmd="$(python3 -c '
-import json, sys
-m = json.load(open("eucli-run.json", encoding="utf-8"))
-a = (m.get("actions") or {}).get(sys.argv[1])
-if a is None:
-    sys.stderr.write("eucli-run.json 未登记动作: " + sys.argv[1] + "\n")
-    sys.exit(1)
-print(a if isinstance(a, str) else a["command"])
-' "$name")"
-      echo "[eucli-run] $name"
-      bash -c "$cmd"
-      ;;
-  esac
-}
+python3 - "$@" <<'PY'
+import json, shlex, subprocess, sys
 
-for act in "$@"; do
-  run_action "$act"
-done
+actions = json.load(open("eucli-run.json", encoding="utf-8")).get("actions") or {}
+marker = ".dev-tools/run-actions.ps1"
+
+def run_action(name: str, stack: set[str]) -> None:
+    if name in stack:
+        sys.stderr.write(f"eucli-run.json 动作存在循环引用: {name}\n")
+        sys.exit(1)
+    spec = actions.get(name)
+    if spec is None:
+        sys.stderr.write(f"eucli-run.json 未登记动作: {name}\n")
+        sys.exit(1)
+    cmd = spec if isinstance(spec, str) else spec["command"]
+    if marker in cmd:
+        tokens = shlex.split(cmd)
+        idx = tokens.index(marker)
+        for sub in tokens[idx + 1:]:
+            run_action(sub, stack | {name})
+        return
+    print(f"[eucli-run] {name}", flush=True)
+    proc = subprocess.run(["bash", "-c", cmd])
+    if proc.returncode != 0:
+        sys.exit(proc.returncode)
+
+for arg in sys.argv[1:]:
+    run_action(arg, set())
+PY

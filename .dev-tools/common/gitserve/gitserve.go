@@ -144,7 +144,7 @@ func IssueCertificate() (tls.Certificate, []byte, error) {
 	now := time.Now()
 	caTemplate := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "eucli-inst verification CA"},
+		Subject:               pkix.Name{CommonName: "eucli-deep-wiki verification CA"},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(24 * time.Hour),
 		IsCA:                  true,

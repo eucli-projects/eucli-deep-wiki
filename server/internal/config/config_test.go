@@ -211,12 +211,29 @@ func TestSetHTTPAddressAcceptsPortOnlyListenAddress(t *testing.T) {
 	}
 }
 
+func TestSetHTTPAddressAcceptsEphemeralPortZero(t *testing.T) {
+	t.Parallel()
+
+	for _, addr := range []string{"127.0.0.1:0", ":0"} {
+		cfg := &Config{}
+		if err := cfg.SetHTTPAddress(addr); err != nil {
+			t.Fatalf("SetHTTPAddress(%q) error = %v", addr, err)
+		}
+		if cfg.HTTPAddress != addr {
+			t.Fatalf("HTTPAddress = %q, want %q", cfg.HTTPAddress, addr)
+		}
+	}
+}
+
 func TestSetHTTPAddressRejectsInvalidAddress(t *testing.T) {
 	t.Parallel()
 
 	cfg := &Config{}
 	if err := cfg.SetHTTPAddress("9997"); err == nil {
 		t.Fatal("SetHTTPAddress() error = nil, want invalid address error")
+	}
+	if err := cfg.SetHTTPAddress("127.0.0.1:65536"); err == nil {
+		t.Fatal("SetHTTPAddress(65536) error = nil, want invalid port error")
 	}
 }
 

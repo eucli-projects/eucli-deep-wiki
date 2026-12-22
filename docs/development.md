@@ -45,16 +45,17 @@ go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..   
 
 两个原子均可单独直调，详细参数与输出约定见各自 README。
 
-## 隔离实例端到端验证
+## 隔离实例自检与端到端验证
 
-真实服务端交给本机 `eucli-inst` 托管，真实命令行只经网络访问；编译产物、参考仓库与
-连接配置全部落在系统临时目录，结束后停机并核对端口、租约与仓库工作区。
+无需任何外部租约中控，真实服务端与命令行直接经仓内自隔离参数（`-data-dir`、`-instance`、`-http-address 127.0.0.1:0`）在系统临时目录中拉起与销毁，本机与云端双平台 CI 共用同一套验证入口：
 
-```powershell
+```bash
+go -C .dev-tools run ./general-verification-tools/verify-isolation -root ..     # 完整隔离自检（同机双开、冲突拒绝、参数优先级、零越界与停机清零）
 go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..   # 隔离实例冷启动、鉴权、业务全链路与零污染
 ```
 
-接入清单与模板见 [launch/README.md](../launch/README.md)，验证细节见
+参数优先级与手动多开用法见 [launch/README.md](../launch/README.md)，自检细节见
+[verify-isolation](../.dev-tools/general-verification-tools/verify-isolation/README.md) 与
 [verify-inst-server](../.dev-tools/general-verification-tools/verify-inst-server/README.md)。
 
 ## 测试数据生成器
@@ -81,7 +82,7 @@ go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..      
 eucli-run run eucli-deep-wiki verify-fast        # verify-static + atom-test-property + atom-test-devtools
 eucli-run run eucli-deep-wiki verify-static      # atom-static-lint + atom-secret-scan + atom-version-check
 eucli-run run eucli-deep-wiki verify-unit        # 全部 atom-test-* 原子
-eucli-run run eucli-deep-wiki verify-instances   # atom-inst-server
+eucli-run run eucli-deep-wiki verify-instances   # atom-verify-isolation + atom-inst-server
 eucli-run run eucli-deep-wiki verify-all         # verify-static + verify-unit + verify-instances + atom-inst-testdata
 eucli-run run eucli-deep-wiki ci-status          # 查看最近 5 次云端 CI 状态
 eucli-run run eucli-deep-wiki ci-watch -- <id>   # 按 30 秒安全间隔跟踪指定 CI Run（透传退出码）
@@ -100,7 +101,7 @@ eucli-run run eucli-deep-wiki ci-watch -- <id>   # 按 30 秒安全间隔跟踪�
 
 ## 双平台云端 CI
 
-仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 在 `ubuntu-latest` 与 `windows-latest` 上运行相同的静态检查、密钥扫描、版本校验、全量单元/属性/契约测试与工具测试，并交叉构建 `windows-x86_64`、`linux-x86_64`、`linux-aarch64` 三平台的 `eucli-deep-wiki-server` 与 `eucli-dw` 二进制产物。
+仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 在 `ubuntu-latest` 与 `windows-latest` 上运行相同的静态检查、密钥扫描、版本校验、全量单元/属性/契约/工具测试，以及真机进程级的完整隔离自检（`verify-isolation`）、隔离服务端端到端验收（`verify-inst-server`）与测试数据全生命周期验收（`verify-testdata`），并交叉构建 `windows-x86_64`、`linux-x86_64`、`linux-aarch64` 三平台的 `eucli-deep-wiki-server` 与 `eucli-dw` 二进制产物。
 
 ## 零耦合独立编译校验
 

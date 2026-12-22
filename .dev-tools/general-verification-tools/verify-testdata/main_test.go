@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,93 +11,6 @@ import (
 
 	"devtools/common/testdataspec"
 )
-
-func TestResolveInstBinary(t *testing.T) {
-	lookPathUnavailable := errors.New("PATH 中不存在 eucli-inst")
-	tests := []struct {
-		name         string
-		flagValue    string
-		envValue     string
-		pathValue    string
-		pathErr      error
-		wantLookPath bool
-		want         string
-		wantErr      bool
-	}{
-		{
-			name:      "参数优先于环境变量与 PATH",
-			flagValue: "tools/flag/eucli-inst.exe",
-			envValue:  "tools/env/eucli-inst.exe",
-			pathValue: "tools/path/eucli-inst.exe",
-			want:      "tools/flag/eucli-inst.exe",
-		},
-		{
-			name:      "参数为空时环境变量优先于 PATH",
-			envValue:  "tools/env/eucli-inst.exe",
-			pathValue: "tools/path/eucli-inst.exe",
-			want:      "tools/env/eucli-inst.exe",
-		},
-		{
-			name:         "参数与环境变量为空时取 PATH 结果",
-			pathValue:    "tools/path/eucli-inst.exe",
-			wantLookPath: true,
-			want:         "tools/path/eucli-inst.exe",
-		},
-		{
-			name:         "三者都不可用时返回错误",
-			pathErr:      lookPathUnavailable,
-			wantLookPath: true,
-			wantErr:      true,
-		},
-		{
-			name:         "仅含空白的参数与环境变量视为未提供",
-			flagValue:    " \t ",
-			envValue:     "   ",
-			pathValue:    "tools/path/eucli-inst.exe",
-			wantLookPath: true,
-			want:         "tools/path/eucli-inst.exe",
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			getenv := func(key string) string {
-				if key != "EUCLI_INST_BIN" {
-					t.Fatalf("getenv 键 = %q，期望 EUCLI_INST_BIN", key)
-				}
-				return test.envValue
-			}
-			lookPathCalled := false
-			lookPath := func(name string) (string, error) {
-				lookPathCalled = true
-				if name != "eucli-inst" {
-					t.Fatalf("lookPath 名称 = %q，期望 eucli-inst", name)
-				}
-				return test.pathValue, test.pathErr
-			}
-			got, err := resolveInstBinary(test.flagValue, getenv, lookPath)
-			if lookPathCalled != test.wantLookPath {
-				t.Fatalf("lookPath 调用 = %t，期望 %t", lookPathCalled, test.wantLookPath)
-			}
-			if test.wantErr {
-				if err == nil {
-					t.Fatal("resolveInstBinary() error = nil，期望错误")
-				}
-				for _, fragment := range []string{"-inst-bin", "EUCLI_INST_BIN"} {
-					if !strings.Contains(err.Error(), fragment) {
-						t.Fatalf("错误 %q 缺少片段 %q", err, fragment)
-					}
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("resolveInstBinary() error = %v", err)
-			}
-			if got != test.want {
-				t.Fatalf("resolveInstBinary() = %q，期望 %q", got, test.want)
-			}
-		})
-	}
-}
 
 func TestResolveRepositoryRoot(t *testing.T) {
 	t.Run("空目录缺少仓库事实时拒绝", func(t *testing.T) {
@@ -146,7 +58,7 @@ func TestRunHelpSucceeds(t *testing.T) {
 }
 
 func TestRunRejectsInvalidRoot(t *testing.T) {
-	err := run(context.Background(), []string{"-root", t.TempDir(), "-inst-bin", "eucli-inst"})
+	err := run(context.Background(), []string{"-root", t.TempDir()})
 	if err == nil {
 		t.Fatal("run() error = nil，期望非法根目录错误")
 	}
@@ -306,7 +218,6 @@ func createRepositoryFixture(t *testing.T, root string) {
 	writeTestFile(t, filepath.Join(root, "go.work"), "go 1.25\n")
 	writeTestFile(t, filepath.Join(root, ".dev-tools", "go.mod"), "module devtools\n\ngo 1.25\n")
 	writeTestFile(t, filepath.Join(root, ".dev-tools", "eucli-testdata", "main.go"), "package main\n")
-	writeTestFile(t, filepath.Join(root, ".dev-tools", "general-verification-tools", "verify-testdata", "eucli-inst.toml"), "version = 1\n")
 	writeTestFile(t, filepath.Join(root, "server", "go.mod"), "module example.com/server\n\ngo 1.25\n")
 	writeTestFile(t, filepath.Join(root, "cli", "go.mod"), "module example.com/cli\n\ngo 1.25\n")
 }

@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +38,13 @@ const (
 	ProgramName = "eucli-deep-wiki-server"
 	// DefaultConfigPath 是未指定 --config 时读取的配置文件位置。
 	DefaultConfigPath = "configs/config.json"
+
+	// EnvDataDir 是覆盖数据根目录的环境变量名（优先级低于命令行 -data-dir，高于 launch.local.json 与配置）。
+	EnvDataDir = "EUCLI_DW_DATA_DIR"
+	// EnvInstance 是覆盖实例标识的环境变量名（优先级低于命令行 -instance，高于 launch.local.json）。
+	EnvInstance = "EUCLI_DW_INSTANCE"
+	// EnvHTTPAddress 是覆盖监听地址的环境变量名（优先级低于命令行 -http-address）。
+	EnvHTTPAddress = "EUCLI_DW_HTTP_ADDRESS"
 )
 
 // options 是启动参数。
@@ -44,6 +52,8 @@ type options struct {
 	configPath     string
 	configExplicit bool
 	httpAddress    string
+	dataDir        string
+	instance       string
 	once           bool
 	version        bool
 }
@@ -85,7 +95,9 @@ func parse(args []string, stderr io.Writer) (options, int, bool) {
 	}
 
 	configPath := flags.String("config", DefaultConfigPath, "服务配置文件路径")
-	httpAddress := flags.String("http-address", "", "覆盖配置文件里的监听地址")
+	httpAddress := flags.String("http-address", "", "覆盖监听地址（支持 127.0.0.1:0 动态端口；可用 "+EnvHTTPAddress+" 覆盖）")
+	dataDir := flags.String("data-dir", "", "覆盖数据根目录的绝对路径（可用 "+EnvDataDir+" 覆盖）")
+	instance := flags.String("instance", "", "当前实例标识，记录在启动日志中（可用 "+EnvInstance+" 覆盖）")
 	once := flags.Bool("once", false, "只同步一轮后退出，不启动接口")
 	version := flags.Bool("version", false, "打印版本后退出")
 
@@ -111,9 +123,46 @@ func parse(args []string, stderr io.Writer) (options, int, bool) {
 		configPath:     *configPath,
 		configExplicit: configExplicit,
 		httpAddress:    *httpAddress,
+		dataDir:        *dataDir,
+		instance:       *instance,
 		once:           *once,
 		version:        *version,
 	}, 0, false
+}
+
+// resolveRuntimeOverrides 按「命令行参数 > 环境变量 > launch.local.json」合并运行期隔离参数。
+func resolveRuntimeOverrides(settings options, launchCfg launchconfig.Config, getenv func(string) string) (string, string, string, error) {
+	instanceRaw := firstNonEmpty(settings.instance, getenv(EnvInstance))
+	instance := launchCfg.Instance
+	if instanceRaw != "" {
+		validated, err := launchconfig.ValidateInstance(instanceRaw)
+		if err != nil {
+			return "", "", "", err
+		}
+		instance = validated
+	}
+
+	dataDirRaw := firstNonEmpty(settings.dataDir, getenv(EnvDataDir))
+	dataDir := launchCfg.DataDir
+	if dataDirRaw != "" {
+		validated, err := launchconfig.ValidateDataDir(dataDirRaw)
+		if err != nil {
+			return "", "", "", err
+		}
+		dataDir = validated
+	}
+
+	httpAddress := firstNonEmpty(settings.httpAddress, getenv(EnvHTTPAddress))
+	return instance, dataDir, httpAddress, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 // run 启动服务：先建立运行期状态，再按是否需要接口分两条路走。
@@ -127,14 +176,19 @@ func run(settings options) int {
 		log.Printf("load launch config: %v", err)
 		return 1
 	}
-	if launchCfg.Instance != "" {
-		log.Printf("launch instance: %s", launchCfg.Instance)
+	instance, dataDir, httpAddress, err := resolveRuntimeOverrides(settings, launchCfg, os.Getenv)
+	if err != nil {
+		log.Printf("invalid runtime override: %v", err)
+		return 1
+	}
+	if instance != "" {
+		log.Printf("launch instance: %s", instance)
 	}
 
 	resolvedConfigPath := launchconfig.ResolveConfigPath(settings.configPath, settings.configExplicit, exeDir)
 	resolveDataRoot := func(rawDataRoot string) string {
-		if launchCfg.DataDir != "" {
-			return launchCfg.DataDir
+		if dataDir != "" {
+			return dataDir
 		}
 		return launchconfig.ResolveDataRoot(rawDataRoot, resolvedConfigPath, exeDir)
 	}
@@ -143,7 +197,7 @@ func run(settings options) int {
 	// 首次加载失败直接退出，之后的变化由重载接手。
 	source, err := live.Open(live.Options{
 		ConfigPath:      resolvedConfigPath,
-		HTTPAddress:     settings.httpAddress,
+		HTTPAddress:     httpAddress,
 		ResolveDataRoot: resolveDataRoot,
 		PortOverride:    launchCfg.Port,
 	})

@@ -13,8 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"devtools/common/instclient"
 )
 
 // serviceProfile 是服务画像里验证需要的两个事实。
@@ -32,20 +30,15 @@ type commandResult struct {
 
 // checkServerStartup 核对冷启动事实：进程就绪、日志命中就绪行、画像合法。
 func (v *verifier) checkServerStartup() error {
-	process, ok := findProcess(v.lease, serverProcessName)
-	if !ok {
-		return fmt.Errorf("租约 %s 缺少受托管进程 %s", v.lease.LeaseID, serverProcessName)
-	}
-	if !process.Running || !process.Ready {
-		return fmt.Errorf("受托管进程 %s 未就绪（running=%t ready=%t）", process.Name, process.Running, process.Ready)
-	}
-
-	logText, err := readProcessLog(process)
+	logText, err := v.instance.LogText()
 	if err != nil {
 		return err
 	}
 	if !strings.Contains(logText, "is ready") {
 		return fmt.Errorf("服务端日志未出现就绪行 is ready：\n%s", logText)
+	}
+	if !strings.Contains(logText, "launch instance: verify-inst-server") {
+		return fmt.Errorf("服务端日志缺少实例标识记录：\n%s", logText)
 	}
 
 	profile, err := v.checkProfile()
@@ -62,13 +55,13 @@ func (v *verifier) checkServerStartup() error {
 
 // checkProfile 读取并校验隔离数据目录下的服务画像。
 func (v *verifier) checkProfile() (serviceProfile, error) {
-	profile, err := readServiceProfile(v.lease.Dirs.Data)
+	profile, err := readServiceProfile(v.instance.DataDir)
 	if err != nil {
 		return serviceProfile{}, err
 	}
-	port := int(v.lease.Ports["api"])
+	port := int(v.instance.Port)
 	if profile.Port != port {
-		return serviceProfile{}, fmt.Errorf("服务画像端口 = %d，期望租约分配的 %d", profile.Port, port)
+		return serviceProfile{}, fmt.Errorf("服务画像端口 = %d，期望隔离分配的 %d", profile.Port, port)
 	}
 	if len(profile.Key) < 16 {
 		return serviceProfile{}, fmt.Errorf("服务画像口令长度 = %d，低于下限 16", len(profile.Key))
@@ -81,7 +74,7 @@ func (v *verifier) checkProfile() (serviceProfile, error) {
 
 // checkNetworkSurface 核对公开探活面：健康检查匿名可用、受保护接口无钥匙被拒且不泄露口令。
 func (v *verifier) checkNetworkSurface(ctx context.Context) error {
-	baseURL := fmt.Sprintf("http://127.0.0.1:%d", v.lease.Ports["api"])
+	baseURL := v.instance.BaseURL
 
 	status, body, headers, err := httpGet(ctx, baseURL+"/healthz", "")
 	if err != nil {
@@ -110,7 +103,7 @@ func (v *verifier) checkNetworkSurface(ctx context.Context) error {
 
 // checkAuthGate 用真实命令行核对无钥匙与错钥匙两条拒绝路径。
 func (v *verifier) checkAuthGate(ctx context.Context) error {
-	serverURL := fmt.Sprintf("http://127.0.0.1:%d", v.lease.Ports["api"])
+	serverURL := v.instance.BaseURL
 	configDir := v.workspace.Path("cli")
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return fmt.Errorf("创建命令行配置目录失败：%w", err)
@@ -466,15 +459,6 @@ type statusPayload struct {
 	SyncInterval    string `json:"syncInterval"`
 	ConfigLoadedAt  string `json:"configLoadedAt"`
 	IndexLoadedAt   string `json:"indexLoadedAt"`
-}
-
-// readProcessLog 读取受托管进程的日志文件。
-func readProcessLog(process instclient.ProcessStatus) (string, error) {
-	payload, err := os.ReadFile(process.LogFile)
-	if err != nil {
-		return "", fmt.Errorf("读取进程日志 %s 失败：%w", process.LogFile, err)
-	}
-	return string(payload), nil
 }
 
 // writeCLIConfig 写一份只含连接事实的命令行配置。

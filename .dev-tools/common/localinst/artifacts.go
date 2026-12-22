@@ -1,4 +1,7 @@
-package instclient
+// Package localinst 提供零外部依赖的仓内隔离实例启动、端口探测、构建产物管理与零污染校验。
+//
+// 仅依赖 Go 标准库，支持 Linux 与 Windows 双端直接运行，供本机调试与云端 CI 共用。
+package localinst
 
 import (
 	"context"
@@ -17,20 +20,15 @@ type Binaries struct {
 	Client string
 }
 
-// buildSpec 描述一次独立编译。
 type buildSpec struct {
-	// moduleDir 是模块目录，编译命令在它里面执行。
 	moduleDir string
-	// pkg 是包路径。
-	pkg string
-	// output 是产物文件位置。
-	output string
+	pkg       string
+	output    string
 }
 
 // BuildBinaries 在 outputDir 内用 GOWORK=off 分别编译服务端与命令行。
 //
-// 两个模块各自独立构建，因此这一步同时复证了「双侧零共享」：任何一侧
-// 悄悄引用另一侧或工作区，这里都会直接编译失败。
+// 两个模块各自独立构建，同时复证「双侧零共享」：任何一侧引用另一侧或工作区都会直接失败。
 func BuildBinaries(ctx context.Context, repoRoot string, outputDir string) (Binaries, error) {
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {
@@ -53,7 +51,6 @@ func BuildBinaries(ctx context.Context, repoRoot string, outputDir string) (Bina
 	return Binaries{Server: specs[0].output, Client: specs[1].output}, nil
 }
 
-// buildSpecs 列出两侧的编译目标；服务端与命令行各一份。
 func buildSpecs(repoRoot string, outputDir string) []buildSpec {
 	return []buildSpec{
 		{
@@ -77,10 +74,13 @@ func ExecutableName(base string) string {
 	return base
 }
 
-// compile 在模块目录内执行一次带 GOWORK=off 的 go build。
 func compile(ctx context.Context, spec buildSpec) error {
-	if err := requireModuleDir(spec.moduleDir); err != nil {
-		return err
+	info, err := os.Stat(filepath.Join(spec.moduleDir, "go.mod"))
+	if err != nil {
+		return fmt.Errorf("模块目录 %s 缺少 go.mod：%w", spec.moduleDir, err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%s 必须是文件", filepath.Join(spec.moduleDir, "go.mod"))
 	}
 
 	command := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", spec.output, spec.pkg)
@@ -93,19 +93,6 @@ func compile(ctx context.Context, spec buildSpec) error {
 	return nil
 }
 
-// requireModuleDir 确认模块目录里有 go.mod。
-func requireModuleDir(moduleDir string) error {
-	info, err := os.Stat(filepath.Join(moduleDir, "go.mod"))
-	if err != nil {
-		return fmt.Errorf("模块目录 %s 缺少 go.mod：%w", moduleDir, err)
-	}
-	if info.IsDir() {
-		return fmt.Errorf("%s 必须是文件", filepath.Join(moduleDir, "go.mod"))
-	}
-	return nil
-}
-
-// goworkOffEnv 复制继承环境，移除大小写不敏感的既有 GOWORK 项，再显式写入 GOWORK=off。
 func goworkOffEnv(base []string) []string {
 	env := make([]string, 0, len(base)+1)
 	for _, entry := range base {
@@ -143,9 +130,7 @@ func (w *Workspace) Path(elements ...string) string {
 	return filepath.Join(parts...)
 }
 
-// Close 删除整个临时目录。
-//
-// 目录已经不存在时视为成功：清理是幂等的。
+// Close 删除整个临时目录；重复调用幂等。
 func (w *Workspace) Close() error {
 	if w == nil || w.dir == "" {
 		return nil

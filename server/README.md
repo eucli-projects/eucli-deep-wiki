@@ -6,12 +6,15 @@
 
 ## 启动与运行形态
 
-服务端没有子命令，只接受启动参数（`-config`、`-http-address`、`-once`）：
+服务端没有子命令，只接受启动参数（`-config`、`-http-address`、`-data-dir`、`-instance`、`-once`、`-version`）：
 
-```powershell
-go -C server build -o eucli-deep-wiki-server.exe ./cmd/eucli-deep-wiki-server
-./eucli-deep-wiki-server.exe -config configs/config.json
-./eucli-deep-wiki-server.exe -config configs/config.json -once   # 仅同步一轮后退出
+```bash
+go -C server build -o eucli-deep-wiki-server ./cmd/eucli-deep-wiki-server
+./eucli-deep-wiki-server -config configs/config.json
+./eucli-deep-wiki-server -config configs/config.json -once   # 仅同步一轮后退出
+
+# 零改代码拉起完全隔离的调试实例（动态空闲端口 + 独立数据目录 + 实例标识）
+./eucli-deep-wiki-server -config configs/config.json -data-dir /tmp/dw-a -instance dev-a -http-address 127.0.0.1:0
 ```
 
 支持三种部署形态（同一二进制、同一套配置字段与接口契约）：
@@ -22,7 +25,7 @@ go -C server build -o eucli-deep-wiki-server.exe ./cmd/eucli-deep-wiki-server
 ## 服务画像与配置边界
 
 - **服务画像（`<dataRoot>/service-profile.json`）**：首次启动自动生成 `{port, key}` 并落盘。运行期长期端口与接口口令均以画像为准；`config.json` 中的 `httpAddress` 与 `apiKeys` 仅作首次生成初值（`apiKeys` 省略时自动生成 64 位随机口令，填写但非法时启动失败）。
-- **端口优先级**：命令行 `-http-address`（仅本次生效、不写回画像） > `service-profile.json` > 首次生成时的 `config.json`（多实例调试覆盖见 [launch/README.md](../launch/README.md)）。
+- **端口与隔离参数优先级**：命令行参数（`-http-address` / `-data-dir` / `-instance`） > 环境变量（`EUCLI_DW_HTTP_ADDRESS` / `EUCLI_DW_DATA_DIR` / `EUCLI_DW_INSTANCE`） > `launch.local.json` > `service-profile.json` / `config.json`。运行期 `-http-address` 支持 `127.0.0.1:0` 动态分配空闲端口且不写回画像（多实例隔离细则见 [launch/README.md](../launch/README.md)）。
 - **参考仓只读语义**：同步时会清理参考仓内本地改动与未登记残留，严禁把参考仓当作开发副本使用。
 - **接口与错误契约**：全部 HTTP 路由、字段、错误标识与状态码以可执行契约 [guard/README.md](../guard/README.md)（`guard/contract/`）为唯一事实源。
 
