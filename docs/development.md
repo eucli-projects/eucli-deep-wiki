@@ -83,6 +83,8 @@ eucli-run run eucli-deep-wiki verify-static      # atom-static-lint + atom-secre
 eucli-run run eucli-deep-wiki verify-unit        # 全部 atom-test-* 原子
 eucli-run run eucli-deep-wiki verify-instances   # atom-inst-server
 eucli-run run eucli-deep-wiki verify-all         # verify-static + verify-unit + verify-instances + atom-inst-testdata
+eucli-run run eucli-deep-wiki ci-status          # 查看最近 5 次云端 CI 状态
+eucli-run run eucli-deep-wiki ci-watch -- <id>   # 按 30 秒安全间隔跟踪指定 CI Run（透传退出码）
 ```
 
 `atom-*` 动作可单独运行；薄封装统一从 `eucli-run.json` 解析动作并按顺序调度，透传非零退出码。
@@ -114,4 +116,4 @@ go -C tools/pack run .
 ```
 
 <!-- edm-dep: go.work @ adfb82454a0a -->
-<!-- edm-dep: eucli-run.json @ 72534b01c951 -->
+<!-- edm-dep: eucli-run.json @ b875cb6a5d98 -->
