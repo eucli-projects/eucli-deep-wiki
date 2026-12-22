@@ -4,7 +4,11 @@ import (
 	"flag"
 	"io"
 	"runtime/debug"
+	"strings"
 )
+
+// buildVersion 可在正式构建时通过 -ldflags "-X eucli-dw/internal/cli.buildVersion=x.y.z" 注入。
+var buildVersion string
 
 // runVersion 打印构建信息，用于确认线上跑的是哪个版本。
 func runVersion(args []string, stdout io.Writer, stderr io.Writer) int {
@@ -39,12 +43,16 @@ func buildInfo() map[string]string {
 		"go":      "unknown",
 	}
 
+	if v := strings.TrimSpace(buildVersion); v != "" {
+		result["version"] = v
+	}
+
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return result
 	}
 	result["go"] = info.GoVersion
-	if info.Main.Version != "" && info.Main.Version != "(devel)" {
+	if result["version"] == "dev" && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		result["version"] = info.Main.Version
 	}
 	for _, setting := range info.Settings {
