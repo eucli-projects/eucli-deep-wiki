@@ -76,19 +76,28 @@ go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..      
 
 ## 动作编排（eucli-run）
 
-`eucli-run.json` 把验证拆成可单独直调的原子，并用薄封装按动作名编排：
+`eucli-run.json` 把验证拆成可单独直调的原子，并按“**轻量本机秒跑、重活默认云端 CI、本机 `*-local` 随时兜底**”分层编排：
 
 ```powershell
-eucli-run run eucli-deep-wiki verify-fast        # verify-static + atom-test-property + atom-test-devtools
-eucli-run run eucli-deep-wiki verify-static      # atom-static-lint + atom-secret-scan + atom-version-check
-eucli-run run eucli-deep-wiki verify-unit        # 全部 atom-test-* 原子
-eucli-run run eucli-deep-wiki verify-instances   # atom-verify-isolation + atom-inst-server
-eucli-run run eucli-deep-wiki verify-all         # verify-static + verify-unit + verify-instances + atom-inst-testdata
-eucli-run run eucli-deep-wiki ci-status          # 查看最近 5 次云端 CI 状态
-eucli-run run eucli-deep-wiki ci-watch -- <id>   # 按 30 秒安全间隔跟踪指定 CI Run（透传退出码）
+# 轻量入口（默认本机秒跑）
+eucli-run run eucli-deep-wiki verify-fast              # verify-static + atom-test-property + atom-test-devtools
+eucli-run run eucli-deep-wiki verify-static            # atom-static-lint + atom-secret-scan + atom-version-check
+eucli-run run eucli-deep-wiki verify-unit              # 全部 atom-test-* 原子
+
+# 重型入口（默认通过 ci-route 路由到双平台云端 CI；未推送时给出明确指引，不擅自推草稿）
+eucli-run run eucli-deep-wiki verify-instances         # 默认走云端 CI（完整隔离 + 真机验收）
+eucli-run run eucli-deep-wiki verify-all               # 默认走云端 CI（全量双平台验证）
+
+# 本机兜底入口（离线或在当前机器显式执行全量/真机验证）
+eucli-run run eucli-deep-wiki verify-instances-local   # atom-verify-isolation + atom-inst-server + atom-inst-testdata
+eucli-run run eucli-deep-wiki verify-all-local         # verify-static + verify-unit + verify-instances-local
+
+# 只读 CI 查询
+eucli-run run eucli-deep-wiki ci-status                # 查看最近 5 次云端 CI 状态
+eucli-run run eucli-deep-wiki ci-watch -- <id>         # 按 30 秒安全间隔跟踪指定 CI Run（透传退出码）
 ```
 
-`atom-*` 动作可单独运行；薄封装统一从 `eucli-run.json` 解析动作并按顺序调度，透传非零退出码。
+`atom-*` 动作可单独运行；默认重型入口经 [.dev-tools/ci-route](../.dev-tools/ci-route/README.md) 路由到云端 CI，本机 `*-local` 动作与 `ci.yml` 共享同一批底层原子，互不嵌套。
 `testdata-list` 单独暴露生成器能力清单，`atom-inst-testdata` 暴露测试数据全生命周期验收。
 
 在 Linux / macOS 下可直接通过配套 Bash 入口调度同样的原子与薄封装动作：
