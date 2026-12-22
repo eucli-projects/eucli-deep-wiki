@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -126,19 +127,30 @@ func WriteDefaultConfig(path string, seedPort uint16) error {
 
 // BuildIsolatedEnv 基于当前环境构造纯净隔离的子进程环境变量。
 func BuildIsolatedEnv(base []string, opts EnvOptions) []string {
+	return buildIsolatedEnvForOS(base, opts, runtime.GOOS)
+}
+
+func buildIsolatedEnvForOS(base []string, opts EnvOptions, goos string) []string {
+	configCount := 2
 	overrides := map[string]string{
-		"GIT_CONFIG_COUNT":   "2",
-		"GIT_CONFIG_KEY_0":   "http.proxy",
-		"GIT_CONFIG_VALUE_0": "",
-		"GIT_CONFIG_KEY_1":   "https.proxy",
-		"GIT_CONFIG_VALUE_1": "",
-		"NO_PROXY":           "127.0.0.1,localhost",
-		"no_proxy":           "127.0.0.1,localhost",
+		"GIT_CONFIG_KEY_0":    "http.proxy",
+		"GIT_CONFIG_VALUE_0":  "",
+		"GIT_CONFIG_KEY_1":    "https.proxy",
+		"GIT_CONFIG_VALUE_1":  "",
+		"NO_PROXY":            "127.0.0.1,localhost",
+		"no_proxy":            "127.0.0.1,localhost",
 		"GIT_TERMINAL_PROMPT": "0",
 	}
 	if strings.TrimSpace(opts.GitCA) != "" {
 		overrides["GIT_SSL_CAINFO"] = opts.GitCA
+		// Git for Windows 默认使用 schannel，会忽略 GIT_SSL_CAINFO；切到随附的 openssl 后端使本地自签名 CA 生效。
+		if goos == "windows" {
+			overrides["GIT_CONFIG_KEY_2"] = "http.sslBackend"
+			overrides["GIT_CONFIG_VALUE_2"] = "openssl"
+			configCount = 3
+		}
 	}
+	overrides["GIT_CONFIG_COUNT"] = strconv.Itoa(configCount)
 	if strings.TrimSpace(opts.HomeDir) != "" {
 		for _, key := range []string{
 			"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",

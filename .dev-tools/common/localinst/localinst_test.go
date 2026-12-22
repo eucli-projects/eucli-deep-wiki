@@ -48,6 +48,16 @@ func TestBuildIsolatedEnvReplacesProxyAndHome(t *testing.T) {
 	if kv["KEEP"] != "1" {
 		t.Fatalf("未冲突的基础变量不应丢失：%v", kv)
 	}
+
+	winEnv := buildIsolatedEnvForOS(base, EnvOptions{GitCA: "C:\\tmp\\ca.pem"}, "windows")
+	winKV := make(map[string]string, len(winEnv))
+	for _, entry := range winEnv {
+		k, v, _ := strings.Cut(entry, "=")
+		winKV[k] = v
+	}
+	if winKV["GIT_CONFIG_COUNT"] != "3" || winKV["GIT_CONFIG_KEY_2"] != "http.sslBackend" || winKV["GIT_CONFIG_VALUE_2"] != "openssl" {
+		t.Fatalf("Windows 自签名 CA 应切换到 openssl 后端：%v", winKV)
+	}
 }
 
 func TestSnapshotAndCompareDir(t *testing.T) {
