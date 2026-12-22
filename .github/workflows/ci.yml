@@ -4,12 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - master
       - main
       - 'feat/**'
       - 'fix/**'
       - 'chore/**'
   pull_request:
     branches:
+      - master
       - main
 
 permissions:
