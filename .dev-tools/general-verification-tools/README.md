@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | [verify-static-lint](verify-static-lint/README.md) | 六个 Go 模块的 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 | 运行静态门禁或新增 Go 模块时 |
 | [verify-secret-scan](verify-secret-scan/README.md) | `gitleaks` 工作区、暂存区与全量历史密钥扫描 | 提交前自检或核对密钥扫描规则时 |
+| [verify-doc-check](verify-doc-check/README.md) | `edm` 文档结构、根 `README.md` 一跳直达硬门禁与依赖锚点严格体检 | 改动文档结构、新增 README 或提交前自检时 |
 | [verify-isolation](verify-isolation/README.md) | 完整隔离自检器：同机双实例并发隔离、端口冲突拒绝、命令行/环境变量优先级、零宿主机越界与停机清零 | 改动启动参数、端口监听、数据目录解析或提交前门禁时 |
 | [verify-inst-server](verify-inst-server/README.md) | 零外部依赖直接拉起隔离真实服务端，用真实命令行完成隔离实例端到端验收 | 改动服务启动、鉴权、画像或命令行业务链路时 |
 | [verify-testdata](verify-testdata/README.md) | 测试数据生成器的全生命周期验收，并用隔离实例承接生成数据 | 改动生成器、生成契约或需要真机验收测试数据时 |
