@@ -10,7 +10,7 @@ import (
 	"eucli-deep-wiki-version/internal/version"
 )
 
-// 标准输出只留给结果：协议工具按 JSON 读它。
+// 标准输出只留给结果：发布流程按 JSON 读它。
 func main() {
 	repoRoot := flag.String("repo", "", "应用根目录；留空时按当前目录上两级推断")
 	bump := flag.String("bump", "", "提升档位：patch / minor / major；留空表示只查看")
