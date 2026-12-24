@@ -41,6 +41,7 @@
 | --- | --- | --- |
 | [verify-static-lint](.dev-tools/general-verification-tools/verify-static-lint/README.md) | 多模块统一静态检查 | 6 个 Go 模块 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 |
 | [verify-secret-scan](.dev-tools/general-verification-tools/verify-secret-scan/README.md) | 静态密钥扫描 | 工作区、暂存区与全量历史 `gitleaks` 扫描（`--redact` 脱敏） |
+| [verify-doc-check](.dev-tools/general-verification-tools/verify-doc-check/README.md) | 静态文档体检 | 死链、野文档、根 `README.md` 一跳直达硬门禁、边界纪律与 Git 依赖锚点（`edm --strict`） |
 | [verify-isolation](.dev-tools/general-verification-tools/verify-isolation/README.md) | 完整隔离自检器（真机） | 同机双实例并发隔离、端口冲突拒绝、参数优先级、哨兵零越界与停机清零 |
 | [verify-inst-server](.dev-tools/general-verification-tools/verify-inst-server/README.md) | 隔离实例端到端验收（真机） | 零依赖拉起真实服务端并用真实 `eucli-dw` 完成冷启动、鉴权与业务全链路核验 |
 | [verify-testdata](.dev-tools/general-verification-tools/verify-testdata/README.md) | 测试数据全生命周期验收（真机） | 生成器确定性、防重追加、安全重置、隔离服务端承接与异常样本反证 |
