@@ -11,4 +11,4 @@
 | `pack/` | 打包 `eucli-deep-wiki` 原始发布 ZIP（仅含编译产物与打包配置，绝不包含 `launch.local.json`），输出路径与 SHA-256 | `go -C tools/pack run .`（或 `eucli-run run eucli-deep-wiki package`） |
 | `version/` | 校验版本事实源 `server/internal/release/release.json` 与相关清单一致性 | `go -C tools/version run .`（或 `eucli-run run eucli-deep-wiki version-check`） |
 
-<!-- edm-dep: eucli-run.json @ e32b8291435d -->
+<!-- edm-dep: eucli-run.json @ bee97b956046 -->
