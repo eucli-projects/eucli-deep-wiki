@@ -22,8 +22,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Run CLI Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: '**/go.sum'
+
+      - name: Run CLI unit tests (GOWORK=off)
+        shell: bash
+        env:
+          GOWORK: 'off'
+        run: |
+          set -euo pipefail
+          go -C cli test -count=1 ./...
+
   build:
     name: Build (${{ matrix.platform }})
+    needs: [test]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
