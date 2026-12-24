@@ -125,5 +125,23 @@ cmd /c "set GOWORK=off && cd cli && go build ./..."
 go -C tools/pack run .
 ```
 
+## 发布（Release）
+
+- **服务端商店应用（默认云端发布）**：手动触发 [`.github/workflows/release-app.yml`](../.github/workflows/release-app.yml)（底层调用 `eucli-projects/release-workflows/.github/workflows/release-fw-app.yml@main`），自动执行版本校验、测试、原始包构建、商店化封装校验与发布，并更新 `eucli-projects/fast-window-plugins-download`：
+
+  ```bash
+  gh workflow run release-app.yml -f dry_run=true   # 预演（不上传、不写远端索引）
+  gh workflow run release-app.yml                   # 正式发布
+  ```
+
+- **`eucli-dw` 命令行客户端（默认云端发布）**：手动触发 [`.github/workflows/release-cli.yml`](../.github/workflows/release-cli.yml)（底层调用 `eucli-projects/release-workflows/.github/workflows/release-cli.yml@main`），交叉构建 `windows-x86_64` / `linux-x86_64` / `linux-aarch64` 产物发布至本仓 GitHub Releases 并自动更新 `eucli-projects/eucli-cli-release`：
+
+  ```bash
+  gh workflow run release-cli.yml -f dry_run=true   # 预演（不上传、不写远端索引）
+  gh workflow run release-cli.yml                   # 正式发布
+  ```
+
+- **可选本地发布**：显式要求本地执行时复用 `eucli-projects/release-workflows`（`node <release-workflows>/bin/release.mjs fw-app|cli ...`）。
+
 <!-- edm-dep: go.work @ adfb82454a0a -->
 <!-- edm-dep: eucli-run.json @ e32b8291435d -->

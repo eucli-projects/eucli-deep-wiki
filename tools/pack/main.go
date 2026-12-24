@@ -9,7 +9,7 @@ import (
 	"eucli-deep-wiki-pack/internal/pack"
 )
 
-// 标准输出只留给最终结果：协议工具把整段标准输出当 JSON 解析，
+// 标准输出只留给最终结果：发布流程把整段标准输出当 JSON 解析，
 // 任何多余字符都会让它读不到成品路径。
 func main() {
 	repoRoot := flag.String("repo", "", "应用根目录；留空时按当前目录上两级推断")
