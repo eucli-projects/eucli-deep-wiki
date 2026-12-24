@@ -7,17 +7,43 @@
 - **零共享代码**：`server/` 与 `cli/` 是完全独立的 Go 模块，互不引用、各自独立构建，唯一公共约定由外部契约守护者 `guard/` 校验。
 - **单向网络隔离**：`eucli-dw` 只认服务端地址与 API Key，绝不接触服务端本机文件或配置；发版事务由 GitHub Actions 云端发布工作流（分别调用 `eucli-projects/fast-window-release-workflows` 与 `eucli-projects/eucli-cli-release-workflows`）负责。
 
-## 导航
+## 场景速查（先用现成工具，不另起炉灶）
 
-| 文档 | 干嘛的 | 什么时候必读 |
+- **本地起隔离预览服务端**：用 [dev-preview](.dev-tools/dev-preview/README.md) 一键拉起零污染隔离实例（自动编译、按预设灌数、输出就绪 JSON 并自动回收），不散装起进程。
+- **造受控测试数据**：优先用 [eucli-testdata](.dev-tools/eucli-testdata/README.md) 向外部目录铺设测试数据（必备基底 + 主题原子 + 预设叠层），缺场景往生成器里补。
+- **改动验收**：统一走 `eucli-run.json` 动作（轻检跑本机 `verify-static` / `verify-unit` / `verify-fast`，重型真机 `verify-instances` / `verify-all` 默认经 [ci-route](.dev-tools/ci-route/README.md) 走云端 CI，离线用 `*-local` 兜底）。
+
+## 完整总目录
+
+### 一、核心组件、配置与专题（[文档总索引](docs/README.md)）
+
+| 章节 | 干嘛的 | 什么时候翻阅 |
 | --- | --- | --- |
-| [服务端 (`server/`)](server/README.md) | 服务端启动参数、服务画像（`service-profile.json`）、容器与平台托管边界 | 部署、配置或维护 `eucli-deep-wiki-server` 时 |
-| [命令行 (`cli/`)](cli/README.md) | `eucli-dw` 连接配置优先级、边界约束、输出约定与构建 | 安装、配置或维护 `eucli-dw` 时 |
+| [开发、构建与测试](docs/development.md) | Go 多模块 `GOWORK=off` 独立构建校验、属性/模糊测试、`eucli-run` 动作与云端 CI 流 | 初次接手、本地开发、跑验证或提 PR 时 |
+| [服务端 (`server/`)](server/README.md) | `eucli-deep-wiki-server` 启动参数、服务画像（`service-profile.json`）、容器与平台托管边界 | 部署、配置或维护服务端时 |
+| [命令行 (`cli/`)](cli/README.md) | `eucli-dw` 连接配置优先级、边界约束、流分离约定与独立构建 | 安装、配置或维护命令行客户端时 |
 | [契约守护者 (`guard/`)](guard/README.md) | 独立于两侧的可执行契约定义与全链路端到端验证 | 核对 HTTP 接口、错误码、退出码或跑契约门禁时 |
-| [文档总索引 (`docs/`)](docs/README.md) | 本地开发、`GOWORK=off` 独立构建校验与全量测试入口 | 准备开发、打包或运行全部测试时 |
-| [仓内工具 (`tools/`)](tools/README.md) | `tools/pack`（打包）与 `tools/version`（版本校验）使用说明 | 制作发版原始包或检查版本号一致性时 |
-| [启动配置 (`launch/`)](launch/README.md) | 同机多实例隔离标识、数据目录与监听端口配置 | 本机多分支并行调试服务端时 |
-| [开发工具 (`.dev-tools/`)](.dev-tools/README.md) | 仓内分支适配器配置说明 | 调整开分支自动生成规则时 |
+| [仓内工具 (`tools/`)](tools/README.md) | `tools/pack`（原始发布包制作）与 `tools/version`（版本一致性校验） | 制作发版原始包或检查版本号一致性时 |
+| [启动配置 (`launch/`)](launch/README.md) | 同机多实例隔离标识、数据目录与监听端口配置及优先级规则 | 本机多分支并行调试服务端时 |
+
+### 二、本地预览、造数与共享底座（[开发工具区](.dev-tools/README.md)）
+
+| 工具 | 干嘛的 | 什么时候翻阅 |
+| --- | --- | --- |
+| [dev-preview](.dev-tools/dev-preview/README.md) | 独立隔离预览启动器：自动编译、按预设灌数、完成健康与鉴权探活并输出就绪 JSON | 一键拉起零污染隔离服务端预览或联调时 |
+| [eucli-testdata](.dev-tools/eucli-testdata/README.md) | 外部目录测试数据生成器：必备基底、4 颗主题原子、3 套场景预设与固定种子复现 | 为实例验收、排障或规模演练铺设数据时 |
+| [common](.dev-tools/common/README.md) | 零外部依赖共享底座：`localinst` 隔离实例托管、`gitserve` 本地只读 Git 与 `testdataspec` 契约 | 维护或新增隔离验证与开发工具时 |
+| [ci-route](.dev-tools/ci-route/README.md) | 重型验证默认云端 CI 路由器（自动接管/触发云端，保留 `*-local` 本机兜底） | 理解或排查 `verify-all` / `verify-instances` 路由行为时 |
+
+### 三、自动化验证工具（[长期验证工具](.dev-tools/general-verification-tools/README.md)）
+
+| 验证原子 | 干嘛的 | 覆盖边界 |
+| --- | --- | --- |
+| [verify-static-lint](.dev-tools/general-verification-tools/verify-static-lint/README.md) | 多模块统一静态检查 | 6 个 Go 模块 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 |
+| [verify-secret-scan](.dev-tools/general-verification-tools/verify-secret-scan/README.md) | 静态密钥扫描 | 工作区、暂存区与全量历史 `gitleaks` 扫描（`--redact` 脱敏） |
+| [verify-isolation](.dev-tools/general-verification-tools/verify-isolation/README.md) | 完整隔离自检器（真机） | 同机双实例并发隔离、端口冲突拒绝、参数优先级、哨兵零越界与停机清零 |
+| [verify-inst-server](.dev-tools/general-verification-tools/verify-inst-server/README.md) | 隔离实例端到端验收（真机） | 零依赖拉起真实服务端并用真实 `eucli-dw` 完成冷启动、鉴权与业务全链路核验 |
+| [verify-testdata](.dev-tools/general-verification-tools/verify-testdata/README.md) | 测试数据全生命周期验收（真机） | 生成器确定性、防重追加、安全重置、隔离服务端承接与异常样本反证 |
 
 ## 发布（Release）
 
@@ -36,3 +62,5 @@
   ```
 
 - **可选本地发布**：显式要求本地执行时分别复用对应领域发布仓 CLI 并通过 `--core <release-workflows>` 指向通用内核（`node <fast-window-release-workflows>/bin/fw-release.mjs app ...` / `node <eucli-cli-release-workflows>/bin/cli-release.mjs ...`）。
+
+<!-- edm-dep: eucli-run.json @ e32b8291435d -->
