@@ -1,0 +1,93 @@
+name: Release CLI
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '仅构建与离线校验预演（不上传 Release、不写远端索引）'
+        type: boolean
+        required: false
+        default: false
+      force:
+        description: '覆写同版本 Release 资产与索引快照'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli-eucli-deep-wiki-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            goos: windows
+            goarch: amd64
+            ext: .exe
+          - platform: linux-x86_64
+            goos: linux
+            goarch: amd64
+            ext: ''
+          - platform: linux-aarch64
+            goos: linux
+            goarch: arm64
+            ext: ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: '**/go.sum'
+
+      - name: Build eucli-dw CLI (${{ matrix.platform }})
+        shell: bash
+        env:
+          GOWORK: 'off'
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c 'import json; print(json.load(open("server/internal/release/release.json"))["version"].strip())')
+          mkdir -p "dist/${{ matrix.platform }}"
+          go -C cli build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X eucli-dw/internal/cli.buildVersion=${VERSION}" -o "../dist/${{ matrix.platform }}/eucli-dw${{ matrix.ext }}" ./cmd/eucli-dw
+          ls -lh "dist/${{ matrix.platform }}/"
+          if [[ "${{ matrix.platform }}" == "linux-x86_64" ]]; then
+            OUT=$(./dist/linux-x86_64/eucli-dw version)
+            echo "$OUT"
+            echo "$OUT" | grep -Fq "eucli-dw ${VERSION}"
+          fi
+
+      - name: Upload CLI platform binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.platform }}
+          path: dist/${{ matrix.platform }}/eucli-dw${{ matrix.ext }}
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Package, Verify & Publish CLI
+    needs: [build]
+    permissions:
+      contents: write
+    uses: noelle-silva/release-workflows/.github/workflows/release-cli.yml@main
+    with:
+      manifest_path: .eucli-cli-release/eucli-cli.json
+      dry_run: ${{ inputs.dry_run }}
+      force: ${{ inputs.force }}
+    secrets:
+      INDEX_REPO_TOKEN: ${{ secrets.INDEX_REPO_TOKEN }}
