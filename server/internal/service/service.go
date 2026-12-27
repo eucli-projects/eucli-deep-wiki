@@ -45,6 +45,9 @@ const (
 	EnvInstance = "EUCLI_DW_INSTANCE"
 	// EnvHTTPAddress 是覆盖监听地址的环境变量名（优先级低于命令行 -http-address）。
 	EnvHTTPAddress = "EUCLI_DW_HTTP_ADDRESS"
+
+	readHeaderTimeout       = 5 * time.Second
+	gracefulShutdownTimeout = 10 * time.Second
 )
 
 // options 是启动参数。
@@ -240,7 +243,7 @@ func run(settings options) int {
 			git:      git,
 			cacheDir: snapshot.Config.CacheDir(),
 		}),
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
 	// 先把端口绑上，绑上了才报就绪：就绪行的意思是「接口从这里开始接受请求」，
@@ -263,7 +266,7 @@ func run(settings options) int {
 	go syncer.Loop(ctx)
 
 	<-ctx.Done()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), gracefulShutdownTimeout)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Printf("server shutdown: %v", err)

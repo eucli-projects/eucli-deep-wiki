@@ -1,0 +1,68 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - nilerr
+    - errorlint
+    - unconvert
+    - misspell
+    - nestif
+    - gocognit
+    - depguard
+    - forbidigo
+  settings:
+    staticcheck:
+      checks:
+        - "all"
+        - "-ST1000"
+        - "-ST1003"
+        - "-ST1005"
+        - "-ST1016"
+        - "-ST1020"
+        - "-ST1021"
+        - "-ST1022"
+    nestif:
+      min-complexity: 6
+    gocognit:
+      min-complexity: 35
+    forbidigo:
+      forbid:
+        - pattern: '^time\.Sleep$'
+          msg: "禁止直接调用 time.Sleep 掩盖时序问题；请改用事件通知或 context + time.NewTimer"
+    depguard:
+      rules:
+        tools-version-isolated:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: "devtools"
+              desc: "版本工具禁止依赖开发工具模块 devtools"
+            - pkg: "eucli-deep-wiki-pack"
+              desc: "仓根 tools/ 同级子目录禁止互相导入"
+            - pkg: "eucli-deep-wiki-server"
+              desc: "版本工具禁止导入服务端模块"
+            - pkg: "eucli-dw"
+              desc: "版本工具禁止导入命令行模块"
+            - pkg: "eucli-deep-wiki-contract-guard"
+              desc: "版本工具禁止导入契约守护模块"
+
+  exclusions:
+    rules:
+      - path: '(_test\.go|/testdata/|\\testdata\\)'
+        linters:
+          - gocognit
+          - nestif
+          - forbidigo
+          - errcheck
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

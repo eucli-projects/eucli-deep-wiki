@@ -22,6 +22,9 @@ const (
 	defaultReadyTimeout = 30 * time.Second
 	defaultStopTimeout  = 5 * time.Second
 	pollInterval        = 40 * time.Millisecond
+	healthProbeTimeout  = time.Second
+	portProbeInterval   = 100 * time.Millisecond
+	portDialTimeout     = 200 * time.Millisecond
 )
 
 var readyAddrPattern = regexp.MustCompile(`is ready\s*(?:—|--|-)\s*listening on https?://(\S+)`)
@@ -286,7 +289,7 @@ func buildServerArgs(configPath string, opts StartOptions) []string {
 
 func (h *Handle) waitReady(ctx context.Context, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
-	client := &http.Client{Timeout: time.Second}
+	client := &http.Client{Timeout: healthProbeTimeout}
 	for {
 		select {
 		case <-ctx.Done():
@@ -387,14 +390,14 @@ func WaitPortClosed(ctx context.Context, port uint16, timeout time.Duration) err
 		if time.Now().After(deadline) {
 			return fmt.Errorf("端口 %s 在实例停止后仍在监听", address)
 		}
-		if err := sleepWithContext(ctx, 100*time.Millisecond); err != nil {
+		if err := sleepWithContext(ctx, portProbeInterval); err != nil {
 			return err
 		}
 	}
 }
 
 func portAcceptsConnection(address string) bool {
-	conn, err := net.DialTimeout("tcp", address, 200*time.Millisecond)
+	conn, err := net.DialTimeout("tcp", address, portDialTimeout)
 	if err != nil {
 		return false
 	}

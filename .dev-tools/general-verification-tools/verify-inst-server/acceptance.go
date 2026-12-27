@@ -547,6 +547,8 @@ func headersContain(headers http.Header, fragment string) bool {
 	return false
 }
 
+const httpRequestTimeout = 10 * time.Second
+
 // httpGet 发一次 GET 请求并读回完整正文。
 func httpGet(ctx context.Context, url string, bearer string) (int, []byte, http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -556,7 +558,7 @@ func httpGet(ctx context.Context, url string, bearer string) (int, []byte, http.
 	if bearer != "" {
 		request.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: httpRequestTimeout}
 	response, err := client.Do(request)
 	if err != nil {
 		return 0, nil, nil, err

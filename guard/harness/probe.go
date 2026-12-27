@@ -34,7 +34,9 @@ type Message struct {
 	JSON   map[string]any
 }
 
-var probeClient = &http.Client{Timeout: 2 * time.Minute}
+const probeRequestTimeout = 2 * time.Minute
+
+var probeClient = &http.Client{Timeout: probeRequestTimeout}
 
 // Do 发一次请求并读完整份响应。
 func (world *World) Do(call Call) Message {

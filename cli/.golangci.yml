@@ -1,0 +1,64 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - nilerr
+    - errorlint
+    - unconvert
+    - misspell
+    - nestif
+    - gocognit
+    - depguard
+    - forbidigo
+  settings:
+    staticcheck:
+      checks:
+        - "all"
+        - "-ST1000"
+        - "-ST1003"
+        - "-ST1005"
+        - "-ST1016"
+        - "-ST1020"
+        - "-ST1021"
+        - "-ST1022"
+    nestif:
+      min-complexity: 6
+    gocognit:
+      min-complexity: 35
+    forbidigo:
+      forbid:
+        - pattern: '^time\.Sleep$'
+          msg: "禁止在生产代码直接调用 time.Sleep 掩盖时序问题；请改用事件通知、状态流转或可取消的 context + time.NewTimer"
+    depguard:
+      rules:
+        cli-no-cross-side:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: "eucli-deep-wiki-server"
+              desc: "宪章红线 1：命令行禁止导入服务端模块 eucli-deep-wiki-server（双侧零共享代码）"
+            - pkg: "devtools"
+              desc: "命令行禁止依赖开发工具模块 devtools；验证能力应留在 .dev-tools 内"
+            - pkg: "eucli-deep-wiki-contract-guard"
+              desc: "宪章红线 3：契约由独立 guard 模块守护，命令行禁止反向导入它"
+
+  exclusions:
+    rules:
+      - path: '(_test\.go|/testdata/|\\testdata\\)'
+        linters:
+          - gocognit
+          - nestif
+          - forbidigo
+          - errcheck
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -413,6 +413,8 @@ func (v *verifier) queryRepoCount(ctx context.Context, configPath string) (int, 
 	return len(payload.Repositories), nil
 }
 
+const httpProbeTimeout = 10 * time.Second
+
 func httpGetStatus(ctx context.Context, url string, bearer string) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -421,7 +423,7 @@ func httpGetStatus(ctx context.Context, url string, bearer string) (int, error) 
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: httpProbeTimeout}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, err

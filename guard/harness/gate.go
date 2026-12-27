@@ -7,6 +7,12 @@ import (
 	"eucli-deep-wiki-contract-guard/contract"
 )
 
+const (
+	syncGateAcquireTimeout = 30 * time.Second
+	syncGateReleaseTimeout = 60 * time.Second
+	syncPollInterval       = 20 * time.Millisecond
+)
+
 // HoldSyncGate 让服务端真的处在一轮同步里，从而占住它的破坏性操作闸门。
 //
 // 做法不是「假装正忙」：它触发一轮真实的全量同步，而现场里有一个远端指向黑障
@@ -29,14 +35,14 @@ func (world *World) HoldSyncGate() (release func(), err error) {
 	if syncAll.Status != 202 {
 		return nil, fmt.Errorf("触发全量同步失败：%s", syncAll.Describe())
 	}
-	if err := world.waitSyncRunning(true, 30*time.Second); err != nil {
+	if err := world.waitSyncRunning(true, syncGateAcquireTimeout); err != nil {
 		world.Hole.Drop()
 		return nil, err
 	}
 
 	return func() {
 		world.Hole.Drop()
-		_ = world.waitSyncRunning(false, 60*time.Second)
+		_ = world.waitSyncRunning(false, syncGateReleaseTimeout)
 	}, nil
 }
 
@@ -50,10 +56,16 @@ func (world *World) waitSyncRunning(want bool, within time.Duration) error {
 				return nil
 			}
 		}
-		time.Sleep(20 * time.Millisecond)
+		waitPollInterval(syncPollInterval)
 	}
 	if want {
 		return fmt.Errorf("服务端在 %s 内没有进入运行状态", within)
 	}
 	return fmt.Errorf("服务端在 %s 内没有结束这一轮同步", within)
+}
+
+func waitPollInterval(interval time.Duration) {
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
+	<-timer.C
 }
