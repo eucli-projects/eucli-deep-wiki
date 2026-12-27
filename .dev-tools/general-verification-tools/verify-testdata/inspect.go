@@ -179,4 +179,3 @@ func readJSONDocument[T any](path string) (T, error) {
 	}
 	return document, nil
 }
-

@@ -1,12 +1,15 @@
 // Command verify-static-lint 是静态检查原子：
-// 逐个模块执行 golangci-lint 与 go vet，并在 GOWORK=off 下硬校验两侧独立编译。
+// 逐个模块执行 gofmt、golangci-lint（使用模块级 .golangci.yml）与 go vet，
+// 并在 GOWORK=off 下硬校验两侧独立编译。
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,6 +36,10 @@ var goModules = []goModule{
 var independentModules = []goModule{
 	{name: "server", dir: "server"},
 	{name: "cli", dir: "cli"},
+}
+
+var skipFormatDirs = map[string]bool{
+	".git": true, "vendor": true, "dist": true, ".tmp": true, ".cache": true,
 }
 
 // checkStep 是一条按顺序执行的检查命令。
@@ -69,7 +76,13 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 
-	steps := make([]checkStep, 0, 1+len(goModules)*2+len(independentModules))
+	for _, module := range goModules {
+		if err := checkGofmt(ctx, filepath.Join(root, module.dir), module.name); err != nil {
+			return err
+		}
+	}
+
+	steps := make([]checkStep, 0, len(goModules)*3+len(independentModules))
 	steps = append(steps, buildLintSteps(root, lintBin)...)
 	steps = append(steps, buildVetSteps(root)...)
 	steps = append(steps, buildIndependentBuildSteps(root, os.Environ())...)
@@ -82,7 +95,7 @@ func run(ctx context.Context, args []string) error {
 	return nil
 }
 
-// resolveRepositoryRoot 规范化仓库根目录，并确认应用清单、工作区与静态检查配置齐备。
+// resolveRepositoryRoot 规范化仓库根目录，并确认应用清单、工作区与每个模块的 go.mod/.golangci.yml 齐备。
 func resolveRepositoryRoot(value string) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
@@ -92,14 +105,18 @@ func resolveRepositoryRoot(value string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("解析仓库根目录失败：%w", err)
 	}
-	for _, required := range []string{"fw-app.json", "go.work", ".golangci.yml"} {
+	for _, required := range []string{"fw-app.json", "go.work"} {
 		if err := requireFile(root, required); err != nil {
 			return "", err
 		}
 	}
 	for _, module := range goModules {
-		if err := requireFile(filepath.Join(root, module.dir), "go.mod"); err != nil {
+		modDir := filepath.Join(root, module.dir)
+		if err := requireFile(modDir, "go.mod"); err != nil {
 			return "", fmt.Errorf("模块 %s 不完整：%w", module.name, err)
+		}
+		if err := requireFile(modDir, ".golangci.yml"); err != nil {
+			return "", fmt.Errorf("模块 %s 缺少版本化 lint 配置：%w", module.name, err)
 		}
 	}
 	return root, nil
@@ -133,23 +150,81 @@ func resolveGolangciLint(flagValue string, getenv func(string) string, lookPath 
 	return path, nil
 }
 
-// buildLintSteps 先校验根配置，再逐个模块执行 golangci-lint。
+// checkGofmt 核对模块内全部 .go 文件符合 gofmt 标准格式。
+func checkGofmt(ctx context.Context, modDir, modName string) error {
+	var goFiles []string
+	err := filepath.WalkDir(modDir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() && p != modDir {
+			if skipFormatDirs[d.Name()] || fileExists(filepath.Join(p, "go.mod")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".go") {
+			rel, rerr := filepath.Rel(modDir, p)
+			if rerr != nil {
+				return rerr
+			}
+			goFiles = append(goFiles, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("扫描模块 %s 的 Go 文件失败：%w", modName, err)
+	}
+	if len(goFiles) == 0 {
+		return nil
+	}
+	fmt.Printf("[静态检查] gofmt %s\n", modName)
+	args := append([]string{"-l"}, goFiles...)
+	cmd := exec.CommandContext(ctx, "gofmt", args...)
+	cmd.Dir = modDir
+	var outBuf bytes.Buffer
+	cmd.Stdout = &outBuf
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("gofmt %s 执行失败：%w", modName, err)
+	}
+	if unformatted := strings.TrimSpace(outBuf.String()); unformatted != "" {
+		return fmt.Errorf("gofmt %s 发现未格式化文件：\n%s", modName, unformatted)
+	}
+	return nil
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// buildLintSteps 对每个模块先校验其 .golangci.yml，再执行 golangci-lint run。
 func buildLintSteps(root, lintBin string) []checkStep {
-	configPath := filepath.Join(root, ".golangci.yml")
-	steps := []checkStep{{
-		name:    "golangci-lint 配置校验",
-		dir:     root,
-		command: lintBin,
-		args:    []string{"config", "verify", "--config", configPath},
-	}}
+	steps := make([]checkStep, 0, len(goModules)*2)
 	for _, module := range goModules {
-		steps = append(steps, checkStep{
-			name:    "golangci-lint " + module.name,
-			dir:     filepath.Join(root, module.dir),
-			command: lintBin,
-			// 缓存目录由全机共享：与其它仓库的 lint 实例串行等待锁，避免并行检测直接失败。
-			args: []string{"run", "--allow-serial-runners", "--config", configPath, "./..."},
-		})
+		modDir := filepath.Join(root, module.dir)
+		configPath := filepath.Join(modDir, ".golangci.yml")
+		steps = append(steps,
+			checkStep{
+				name:    "golangci-lint 配置校验 " + module.name,
+				dir:     modDir,
+				command: lintBin,
+				args:    []string{"config", "verify", "--config", configPath},
+			},
+			checkStep{
+				name:    "golangci-lint " + module.name,
+				dir:     modDir,
+				command: lintBin,
+				// 缓存目录由全机共享：与其它仓库的 lint 实例串行等待锁，避免并行检测直接失败。
+				args: []string{
+					"run", "--allow-serial-runners",
+					"--config", configPath,
+					"--max-issues-per-linter=0", "--max-same-issues=0",
+					"./...",
+				},
+			},
+		)
 	}
 	return steps
 }

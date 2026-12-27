@@ -1,14 +1,14 @@
 > 归属：[开发工具区](../README.md)
 
-# general-verification-tools：长期验证工具
+# general-verification-tools：本仓长期验证工具
 
-本目录按测试主题存放可单独运行的验证原子；原子之上由 `eucli-run.json` 的薄封装按动作名自由编排。
+本目录按测试主题存放 `eucli-deep-wiki` 专属可单独运行的验证原子（通用测试底座原子位于 [../cmd/](../README.md)）；所有原子之上由 `eucli-run.json` 与 `cmd/run-actions` 薄封装按动作名自由编排。
 
 ## 当前入住工具
 
 | 工具 | 干嘛的 | 什么时候必读 |
 | --- | --- | --- |
-| [verify-static-lint](verify-static-lint/README.md) | 六个 Go 模块的 `golangci-lint`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 | 运行静态门禁或新增 Go 模块时 |
+| [verify-static-lint](verify-static-lint/README.md) | 六个 Go 模块的 `gofmt`、模块级 `.golangci.yml`、`go vet` 与 `GOWORK=off` 双侧独立编译硬校验 | 运行静态门禁或新增 Go 模块时 |
 | [verify-secret-scan](verify-secret-scan/README.md) | `gitleaks` 工作区、暂存区与全量历史密钥扫描 | 提交前自检或核对密钥扫描规则时 |
 | [verify-doc-check](verify-doc-check/README.md) | `edm` 文档结构、根 `README.md` 一跳直达硬门禁与依赖锚点严格体检 | 改动文档结构、新增 README 或提交前自检时 |
 | [verify-isolation](verify-isolation/README.md) | 完整隔离自检器：同机双实例并发隔离、端口冲突拒绝、命令行/环境变量优先级、零宿主机越界与停机清零 | 改动启动参数、端口监听、数据目录解析或提交前门禁时 |

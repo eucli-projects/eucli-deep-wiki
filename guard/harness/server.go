@@ -10,6 +10,12 @@ import (
 	"time"
 )
 
+const (
+	serverReadyTimeout = 15 * time.Second
+	healthCheckTimeout = time.Second
+	readyPollInterval  = 20 * time.Millisecond
+)
+
 // Server 是一个真实的 eucli-deep-wiki-server 进程。
 type Server struct {
 	command *exec.Cmd
@@ -65,7 +71,7 @@ func startServer(binary string, configPath string) (*Server, error) {
 		close(server.done)
 	}()
 
-	if err := server.waitReady(15 * time.Second); err != nil {
+	if err := server.waitReady(serverReadyTimeout); err != nil {
 		server.Stop()
 		return nil, err
 	}
@@ -75,7 +81,7 @@ func startServer(binary string, configPath string) (*Server, error) {
 // waitReady 轮询健康检查，直到服务端能回答或超时。
 func (server *Server) waitReady(within time.Duration) error {
 	deadline := time.Now().Add(within)
-	client := &http.Client{Timeout: time.Second}
+	client := &http.Client{Timeout: healthCheckTimeout}
 	for time.Now().Before(deadline) {
 		select {
 		case <-server.done:
@@ -90,7 +96,13 @@ func (server *Server) waitReady(within time.Duration) error {
 				return nil
 			}
 		}
-		time.Sleep(20 * time.Millisecond)
+		timer := time.NewTimer(readyPollInterval)
+		select {
+		case <-server.done:
+			timer.Stop()
+			return fmt.Errorf("服务端提前退出：%w\n%s", server.waitErr, server.logs.String())
+		case <-timer.C:
+		}
 	}
 	return fmt.Errorf("服务端在 %s 内没有就绪\n%s", within, server.logs.String())
 }

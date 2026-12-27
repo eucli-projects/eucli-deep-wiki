@@ -2,17 +2,17 @@
 
 # 开发、构建与测试
 
-本仓库通过 `go.work` 组合 `server/`、`cli/`、`guard/`、`tools/` 与 `.dev-tools/` 等独立 Go 模块，但发布与构建必须保持两侧**零耦合**。应用自述清单以 `fw-app.json` 为准，登记动作以 `eucli-run.json` 为准。
+本仓库通过 `go.work` 组合 `server/`、`cli/`、`guard/`、`tools/` 与 `.dev-tools/` 等独立 Go 模块，但发布与构建必须保持两侧**零耦合**。应用自述清单以 `fw-app.json` 为准，模板版本对齐印记以 `eucli-templates.json` 为准，登记动作以 `eucli-run.json` 为准。
 
 多实例并行调试服务端见 [launch/README.md](../launch/README.md)，打包与版本工具见 [tools/README.md](../tools/README.md)，开发工具见 [.dev-tools/README.md](../.dev-tools/README.md)。
 
 ## 全量测试与契约门禁
 
 ```powershell
-go -C server test ./...
-go -C cli test ./...
-go -C guard test ./...              # 端到端契约守护者（含独立构建与覆盖门禁）
-go -C tools/version run .           # 校验版本号一致性
+go -C server test -count=1 ./...
+go -C cli test -count=1 ./...
+go -C guard test -count=1 ./...        # 端到端契约守护者（含独立构建与覆盖门禁）
+go -C tools/version run .             # 校验版本号一致性
 ```
 
 ## 属性与模糊测试
@@ -34,25 +34,32 @@ go -C server test -run '^$' -fuzz '^FuzzVaultPathSafety$' -fuzztime=30s ./intern
 
 `atom-test-property` 原子同时跑两侧的上述回归，并已纳入 `verify-unit` 薄封装。
 
-## 静态检查、密钥扫描与文档体检
+## 静态检查、密钥扫描、文档体检与测试体系元自检
 
-静态规则唯一来源是仓库根 `.golangci.yml`；密钥扫描继承官方规则，配置在仓库根 `.gitleaks.toml`；文档体检基于 `edm` v0.4+ 执行严格一跳直达与依赖锚点校验。
+各 Go 模块目录均维护独立的版本化 `.golangci.yml`（v2，14 项通用基线 + `depguard` + `forbidigo`）；密钥扫描继承官方规则，配置在仓库根 `.gitleaks.toml`；文档体检基于 `edm` 执行严格一跳直达与依赖锚点校验；测试体系元自检（`verify-test-system`）与三颗基线原子（`verify-ssot`、`verify-lint-baseline`、`verify-timeout-baseline`）统一纳入 `verify-static`。
 
 ```powershell
-go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..   # 六个模块的 golangci-lint、go vet 与 GOWORK=off 双侧独立编译
+go -C .dev-tools run ./general-verification-tools/verify-static-lint -root ..   # 六个模块的 gofmt、golangci-lint、go vet 与 GOWORK=off 双侧独立编译
 go -C .dev-tools run ./general-verification-tools/verify-secret-scan -root ..   # 工作区、暂存区与全量历史密钥扫描
 go -C .dev-tools run ./general-verification-tools/verify-doc-check -root ..     # 文档结构、根 README 一跳直达与 Git 依赖锚点严格体检
+go -C .dev-tools run ./cmd/verify-ssot --root ..                                # 单一事实源版本基线与核查指引
+go -C .dev-tools run ./cmd/verify-lint-baseline --root ..                       # 递归多栈 Lint 配置基线与核查指引
+go -C .dev-tools run ./cmd/verify-timeout-baseline --root ..                    # 全仓硬编码超时反模式基线（AP-01）
+go -C .dev-tools run ./cmd/verify-test-system --root ..                         # 测试与治理体系全量合规元自检（含 SIZE-01 / CI-01 / CI-02 / TPL-01）
 ```
 
-三个原子均可单独直调，详细参数与输出约定见各自 README。
+每颗原子均可单独直调，详细参数与输出约定见各自 README。
 
-## 隔离实例自检与端到端验证
+## 隔离实例自检、端到端验收与可复现构建
 
 无需任何外部租约中控，真实服务端与命令行直接经仓内自隔离参数（`-data-dir`、`-instance`、`-http-address 127.0.0.1:0`）在系统临时目录中拉起与销毁，本机与云端双平台 CI 共用同一套验证入口：
 
 ```bash
 go -C .dev-tools run ./general-verification-tools/verify-isolation -root ..     # 完整隔离自检（同机双开、冲突拒绝、参数优先级、零越界与停机清零）
 go -C .dev-tools run ./general-verification-tools/verify-inst-server -root ..   # 隔离实例冷启动、鉴权、业务全链路与零污染
+go -C .dev-tools run ./cmd/verify-repro-build --root .. --module-dir server --pkg ./cmd/eucli-deep-wiki-server --probe-arg -version
+go -C .dev-tools run ./cmd/verify-repro-build --root .. --module-dir cli --pkg ./cmd/eucli-dw --probe-arg version
+go -C .dev-tools run ./cmd/verify-benchmark --root ..                           # 预热多轮中位数/P95 性能基准门禁
 ```
 
 参数优先级与手动多开用法见 [launch/README.md](../launch/README.md)，自检细节见
@@ -77,20 +84,20 @@ go -C .dev-tools run ./general-verification-tools/verify-testdata -root ..      
 
 ## 动作编排（eucli-run）
 
-`eucli-run.json` 把验证拆成可单独直调的原子，并按“**轻量本机秒跑、重活默认云端 CI、本机 `*-local` 随时兜底**”分层编排：
+`eucli-run.json` 把验证拆成可单独直调的原子，经跨平台纯 Go 执行器 [.dev-tools/cmd/run-actions](../.dev-tools/cmd/run-actions/README.md) 编排，按“**轻量本机秒跑、重活默认云端 CI、本机 `*-local` 随时兜底**”分层暴露：
 
 ```powershell
-# 轻量入口（默认本机秒跑）
-eucli-run run eucli-deep-wiki verify-fast              # verify-static + atom-test-property + atom-test-devtools
-eucli-run run eucli-deep-wiki verify-static            # atom-static-lint + atom-secret-scan + atom-doc-check + atom-version-check
+# 轻量入口（默认本机运行）
+eucli-run run eucli-deep-wiki verify-fast              # verify-static + verify-unit
+eucli-run run eucli-deep-wiki verify-static            # 全部静态门禁、三颗基线原子与测试体系元自检
 eucli-run run eucli-deep-wiki verify-unit              # 全部 atom-test-* 原子
 
 # 重型入口（默认通过 ci-route 路由到双平台云端 CI；未推送时给出明确指引，不擅自推草稿）
-eucli-run run eucli-deep-wiki verify-instances         # 默认走云端 CI（完整隔离 + 真机验收）
+eucli-run run eucli-deep-wiki verify-instances         # 默认走云端 CI（完整隔离 + 真机验收 + 可复现构建 + 基准 + 占位提醒）
 eucli-run run eucli-deep-wiki verify-all               # 默认走云端 CI（全量双平台验证）
 
 # 本机兜底入口（离线或在当前机器显式执行全量/真机验证）
-eucli-run run eucli-deep-wiki verify-instances-local   # atom-verify-isolation + atom-inst-server + atom-inst-testdata
+eucli-run run eucli-deep-wiki verify-instances-local   # 隔离自检 + 真机服务端/造数验收 + 双端可复现构建 + 性能基准 + 占位提醒
 eucli-run run eucli-deep-wiki verify-all-local         # verify-static + verify-unit + verify-instances-local
 
 # 只读 CI 查询
@@ -98,20 +105,19 @@ eucli-run run eucli-deep-wiki ci-status                # 查看最近 5 次云�
 eucli-run run eucli-deep-wiki ci-watch -- <id>         # 按 30 秒安全间隔跟踪指定 CI Run（透传退出码）
 ```
 
-`atom-*` 动作可单独运行；默认重型入口经 [.dev-tools/ci-route](../.dev-tools/ci-route/README.md) 路由到云端 CI，本机 `*-local` 动作与 `ci.yml` 共享同一批底层原子，互不嵌套。
-`testdata-list` 单独暴露生成器能力清单，`atom-inst-testdata` 暴露测试数据全生命周期验收。
-
-在 Linux / macOS 下可直接通过配套 Bash 入口调度同样的原子与薄封装动作：
+在任意操作系统下均可直接通过纯 Go `run-actions` 调度同样的动作：
 
 ```bash
-./.dev-tools/run-actions.sh --list
-./.dev-tools/run-actions.sh verify-static
-./.dev-tools/run-actions.sh verify-unit
+go -C .dev-tools run ./cmd/run-actions --root .. --list
+go -C .dev-tools run ./cmd/run-actions --root .. verify-static
+go -C .dev-tools run ./cmd/run-actions --root .. verify-fast
 ```
+
+`atom-*` 动作可单独运行；默认重型入口经 [.dev-tools/cmd/ci-route](../.dev-tools/cmd/ci-route/README.md) 路由到云端 CI，本机 `*-local` 动作与 `ci.yml` 共享同一批底层原子，互不嵌套。
 
 ## 双平台云端 CI
 
-仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)（配置 `paths-ignore: ['**/*.md']`，纯文档改动跳过重型 CI）在 `ubuntu-latest` 与 `windows-latest` 上运行相同的静态检查、密钥扫描、文档体检（`verify-doc-check`）、版本校验、全量单元/属性/契约/工具测试，以及真机进程级的完整隔离自检（`verify-isolation`）、隔离服务端端到端验收（`verify-inst-server`）与测试数据全生命周期验收（`verify-testdata`），并交叉构建 `windows-x86_64`、`linux-x86_64`、`linux-aarch64` 三平台的 `eucli-deep-wiki-server` 与 `eucli-dw` 二进制产物；独立文档门禁 [`.github/workflows/doc-check.yml`](../.github/workflows/doc-check.yml) 调用 `eucli-projects/eucli-doc-manager/.github/workflows/reusable-doc-check.yml@main` 守护每次推送与 PR。
+仓库通过 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)（配置 `paths-ignore: ['**/*.md']`，纯文档改动跳过重型 CI）在 `ubuntu-latest` 与 `windows-latest` 上统一执行 `verify-all-local`（含全部静态检查、三颗基线原子、测试体系元自检、全量单元/属性/契约/工具测试、真机隔离/服务端/造数验收、双端可复现构建、性能基准与按仓占位入口），在 Linux 上追加 `-race` 竞态检测，并交叉构建 `windows-x86_64`、`linux-x86_64`、`linux-aarch64` 三平台的 `eucli-deep-wiki-server` 与 `eucli-dw` 二进制产物；独立文档门禁 [`.github/workflows/doc-check.yml`](../.github/workflows/doc-check.yml) 调用 `eucli-projects/eucli-doc-manager/.github/workflows/reusable-doc-check.yml@main` 守护每次推送与 PR。
 
 ## 零耦合独立编译校验
 

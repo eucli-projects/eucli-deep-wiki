@@ -111,7 +111,6 @@ func TestResolveRepositoryRoot(t *testing.T) {
 	t.Run("缺少 go.work 时显式拒绝", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "repo")
 		writeTestFile(t, filepath.Join(root, "fw-app.json"), "{}")
-		writeTestFile(t, filepath.Join(root, ".golangci.yml"), "version: \"2\"\n")
 		_, err := resolveRepositoryRoot(root)
 		if err == nil {
 			t.Fatal("resolveRepositoryRoot() error = nil，期望错误")
@@ -133,6 +132,21 @@ func TestResolveRepositoryRoot(t *testing.T) {
 		}
 		if !strings.Contains(err.Error(), "cli") {
 			t.Fatalf("错误 %q 缺少片段 %q", err, "cli")
+		}
+	})
+
+	t.Run("缺少模块 .golangci.yml 时显式拒绝", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "repo")
+		createRepositoryFixture(t, root)
+		if err := os.Remove(filepath.Join(root, "server", ".golangci.yml")); err != nil {
+			t.Fatalf("移除夹具文件失败：%v", err)
+		}
+		_, err := resolveRepositoryRoot(root)
+		if err == nil {
+			t.Fatal("resolveRepositoryRoot() error = nil，期望错误")
+		}
+		if !strings.Contains(err.Error(), ".golangci.yml") {
+			t.Fatalf("错误 %q 缺少片段 %q", err, ".golangci.yml")
 		}
 	})
 
@@ -166,25 +180,25 @@ func TestRunRejectsInvalidRoot(t *testing.T) {
 func TestBuildLintStepsCoversEveryModule(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "repo")
 	steps := buildLintSteps(root, "golangci-lint")
-	if len(steps) != 1+len(goModules) {
-		t.Fatalf("步骤数 = %d，期望 %d", len(steps), 1+len(goModules))
+	if len(steps) != len(goModules)*2 {
+		t.Fatalf("步骤数 = %d，期望 %d", len(steps), len(goModules)*2)
 	}
-	if got := steps[0].args; len(got) == 0 || got[0] != "config" {
-		t.Fatalf("首步必须是配置校验，实际 args = %v", got)
-	}
-	configPath := filepath.Join(root, ".golangci.yml")
 	for index, module := range goModules {
-		step := steps[index+1]
+		verifyStep := steps[index*2]
+		runStep := steps[index*2+1]
 		wantDir := filepath.Join(root, module.dir)
-		if step.dir != wantDir {
-			t.Fatalf("模块 %s 的目录 = %q，期望 %q", module.name, step.dir, wantDir)
+		wantCfg := filepath.Join(wantDir, ".golangci.yml")
+		if verifyStep.dir != wantDir || len(verifyStep.args) != 4 || verifyStep.args[0] != "config" || verifyStep.args[3] != wantCfg {
+			t.Fatalf("模块 %s 的配置校验步骤不正确：%s %v", module.name, verifyStep.dir, verifyStep.args)
 		}
-		if step.command != "golangci-lint" {
-			t.Fatalf("模块 %s 的命令 = %q，期望 golangci-lint", module.name, step.command)
+		if runStep.dir != wantDir || runStep.command != "golangci-lint" {
+			t.Fatalf("模块 %s 的运行步骤不正确：%s %s", module.name, runStep.dir, runStep.command)
 		}
-		if len(step.args) != 5 || step.args[0] != "run" || step.args[1] != "--allow-serial-runners" ||
-			step.args[2] != "--config" || step.args[3] != configPath || step.args[4] != "./..." {
-			t.Fatalf("模块 %s 的参数 = %v，期望 run --allow-serial-runners --config <root>/.golangci.yml ./...", module.name, step.args)
+		if len(runStep.args) != 7 || runStep.args[0] != "run" || runStep.args[1] != "--allow-serial-runners" ||
+			runStep.args[2] != "--config" || runStep.args[3] != wantCfg ||
+			runStep.args[4] != "--max-issues-per-linter=0" || runStep.args[5] != "--max-same-issues=0" ||
+			runStep.args[6] != "./..." {
+			t.Fatalf("模块 %s 的参数 = %v，期望 run --allow-serial-runners --config <mod>/.golangci.yml --max-issues-per-linter=0 --max-same-issues=0 ./...", module.name, runStep.args)
 		}
 	}
 }
@@ -236,7 +250,7 @@ func TestBuildIndependentBuildSteps(t *testing.T) {
 }
 
 // TestDepguardRejectsForbiddenImport 是 depguard 负向反证：
-// 用仓库真实配置扫描一个导入禁用模块的临时模块，必须被判红且报出规则依据。
+// 用仓库真实 server/.golangci.yml 扫描一个导入禁用模块的临时模块，必须被判红且报出规则依据。
 func TestDepguardRejectsForbiddenImport(t *testing.T) {
 	lintBin, err := resolveGolangciLint("", os.Getenv, exec.LookPath)
 	if err != nil {
@@ -262,7 +276,7 @@ func TestDepguardRejectsForbiddenImport(t *testing.T) {
 	}, "\n"))
 	writeTestFile(t, filepath.Join(probeRoot, "server", "check.go"), "package server\n\nimport _ \"eucli-dw\"\n")
 
-	command := exec.Command(lintBin, "run", "--config", filepath.Join(root, ".golangci.yml"), "./...")
+	command := exec.Command(lintBin, "run", "--config", filepath.Join(root, "server", ".golangci.yml"), "./...")
 	command.Dir = filepath.Join(probeRoot, "server")
 	output, runErr := command.CombinedOutput()
 	if runErr == nil {
@@ -281,7 +295,6 @@ func createRepositoryFixture(t *testing.T, root string) {
 	t.Helper()
 	writeTestFile(t, filepath.Join(root, "fw-app.json"), "{\"id\":\"fixture\"}\n")
 	writeTestFile(t, filepath.Join(root, "go.work"), "go 1.25\n")
-	writeTestFile(t, filepath.Join(root, ".golangci.yml"), "version: \"2\"\n")
 	for _, module := range goModules {
 		dir := filepath.Join(root, module.dir)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -289,6 +302,7 @@ func createRepositoryFixture(t *testing.T, root string) {
 		}
 		moduleName := "example.com/" + strings.ReplaceAll(module.name, "/", "-")
 		writeTestFile(t, filepath.Join(dir, "go.mod"), "module "+moduleName+"\n\ngo 1.25\n")
+		writeTestFile(t, filepath.Join(dir, ".golangci.yml"), "version: \"2\"\n")
 	}
 }
 

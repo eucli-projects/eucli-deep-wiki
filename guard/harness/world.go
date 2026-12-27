@@ -186,9 +186,14 @@ func Open(options Options) (*World, error) {
 	return world, nil
 }
 
+const (
+	waitIdleTimeout  = 3 * time.Minute
+	idlePollInterval = 20 * time.Millisecond
+)
+
 // WaitIdle 等到服务端既不在同步、也已经跑完过至少一轮。
 func (world *World) WaitIdle() error {
-	deadline := time.Now().Add(3 * time.Minute)
+	deadline := time.Now().Add(waitIdleTimeout)
 	for time.Now().Before(deadline) {
 		message := world.Get("/status", nil)
 		if message.Status == 200 && message.JSON != nil {
@@ -198,9 +203,9 @@ func (world *World) WaitIdle() error {
 				return nil
 			}
 		}
-		time.Sleep(20 * time.Millisecond)
+		waitPollInterval(idlePollInterval)
 	}
-	return fmt.Errorf("服务端在 3 分钟内没有进入空闲状态；服务端日志：%s", world.Server.Logs())
+	return fmt.Errorf("服务端在 %s 内没有进入空闲状态；服务端日志：%s", waitIdleTimeout, world.Server.Logs())
 }
 
 // URL 是调用方应该用的地址：命令行与探针都走这里，因此请求会被记录下来。
