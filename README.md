@@ -33,7 +33,7 @@
 | [dev-preview](.dev-tools/dev-preview/README.md) | 独立隔离预览启动器：自动编译、按预设灌数、完成健康与鉴权探活并输出就绪 JSON | 一键拉起零污染隔离服务端预览或联调时 |
 | [eucli-testdata](.dev-tools/eucli-testdata/README.md) | 外部目录测试数据生成器：必备基底、4 颗主题原子、3 套场景预设与固定种子复现 | 为实例验收、排障或规模演练铺设数据时 |
 | [common](.dev-tools/common/README.md) | 零外部依赖共享底座：`localinst`、`gitserve`、`testdataspec` 与测试底座 `toolutil`/`actionrunner`/`ciroute`/`sandbox` | 维护或新增隔离验证与开发工具时 |
-| [run-actions](.dev-tools/cmd/run-actions/README.md) | 跨平台纯 Go 动作执行器：读取 `eucli-run.json` 顺序编排并防循环调用 | 维护组合验证入口或排查动作串行调度时 |
+| [run-actions](.dev-tools/cmd/run-actions/README.md) | 跨平台纯 Go 动作执行器：读取 `eucli-run.json` 顺序或有界并行编排并防循环调用 | 维护组合验证入口或排查动作调度时 |
 | [ci-route](.dev-tools/cmd/ci-route/README.md) | 重型验证默认云端 CI 路由器（自动接管/触发云端，保留 `*-local` 本机兜底） | 理解或排查 `verify-all` / `verify-instances` 路由行为时 |
 
 ### 三、自动化验证工具（[长期验证工具](.dev-tools/general-verification-tools/README.md)）
@@ -81,4 +81,4 @@
 
 - **可选本地发布**：显式要求本地执行时分别复用对应领域发布仓 CLI 并通过 `--core <release-workflows>` 指向通用内核（`node <fast-window-release-workflows>/bin/fw-release.mjs app ...` / `node <eucli-cli-release-workflows>/bin/cli-release.mjs ...`）。
 
-<!-- edm-dep: eucli-run.json @ b3067b122d47 -->
+<!-- edm-dep: eucli-run.json @ e33274a3f24d -->
